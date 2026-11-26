@@ -74,7 +74,7 @@ export function createResponseMeasurement({ initial, target, tolerance }) {
         overshootRatio: Math.max(0, maximum - high) / (high - low),
         undershootRatio: Math.max(0, low - minimum) / (high - low),
         observedSettlingS:
-          Math.abs(finalValue - target) <= tolerance
+          finalValue >= target - tolerance && finalValue <= target + tolerance
             ? (lastOutside ?? firstTime) - firstTime
             : null,
         endpointError: target - finalValue,

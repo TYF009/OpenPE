@@ -65,3 +65,19 @@ test('step ringing uses the last band entry, and a partial cycle has undefined f
     /distinct/,
   );
 });
+
+test('negative target and a final sample on the inclusive settling boundary', () => {
+  const meter = createResponseMeasurement({ initial: 0, target: -1, tolerance: 0.1 });
+  meter.segment(2, 3, 0, -1);
+  meter.segment(3, 4, -1, -1.1);
+  const result = meter.finish();
+  close(result.fallTimeS, 0.8);
+  close(result.observedSettlingS, 0.9);
+  assert.equal(result.riseTimeS, null);
+});
+
+test('an interrupted rise restarts at its next lower crossing and counts a threshold plateau once', () => {
+  const result = calculate([[0, 0], [1, 0.6], [2, 0], [3, 0.1], [4, 0.1], [5, 0.9]]);
+  close(result.riseTimeS, 2);
+  assert.equal(result.cycles, 1);
+});
