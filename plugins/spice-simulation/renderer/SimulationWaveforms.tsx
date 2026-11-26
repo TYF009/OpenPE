@@ -24,6 +24,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import NativeMeasurements, { type MeasurementContext } from './NativeMeasurements';
 import Select from '../../../components/Select';
 import WaveformLayoutPicker from '../../../components/WaveformLayoutPicker';
 import WaveformAxisDialog from '../../../components/WaveformAxisDialog';
@@ -769,6 +770,7 @@ function Waveform({
 }
 
 export default function SimulationWaveforms({
+  measurement,
   visible,
   result,
   selected,
@@ -795,6 +797,7 @@ export default function SimulationWaveforms({
   duration?: number;
   presentationRef?: RefObject<AgentWaveformPresentation | null>;
   capabilityHost?: CapabilityHost;
+  measurement?: MeasurementContext;
   capabilityAvailability?: () => boolean | string;
 }) {
   const [localCapabilityHost] = useState(createCapabilityHost);
@@ -1037,12 +1040,58 @@ export default function SimulationWaveforms({
     const trace = result?.traces.find((item) => item.vector === vector);
     return trace ? [trace] : [];
   });
+  function axisFor(result: SimulationResult, view: WaveformView) {
+    return (
+      (view.time && validWaveformTime(result.time, view.time) ? view.time : null) ?? {
+        min:
+          view.range === 'tail'
+            ? Math.max(
+                result.time[0],
+                result.time.at(-1)! -
+                  (frequency ? 10 / frequency : (result.time.at(-1)! - result.time[0]) * 0.1),
+              )
+            : result.time[0],
+        max:
+          (running || stopped) && view.range === 'full' && duration
+            ? duration
+            : result.time.at(-1)!,
+      }
+    );
+  }
+  let measurementCursors: CursorPair = [null, null];
+  if (result && traces[0] && visibleCursors.every(Boolean)) {
+    const vector = traces[0].vector;
+    const view = histories[vector]?.present ?? initialWaveformView();
+    const [first, last] = waveformSampleWindow(result.time, axisFor(result, view));
+    const [a, b] = cursorsFor(vector);
+    measurementCursors = [
+      result.time[waveformCursorIndex(result.time, a, first, last)],
+      result.time[waveformCursorIndex(result.time, b, first, last)],
+    ];
+  }
   const rows = waveformRows(traces.length, layout, area.width, area.height);
   let offset = 0;
   return (
     <section className="simulation-dock" aria-label="Simulation waveforms" hidden={!visible}>
       <div className="simulation-dock-header">
         <strong>Waveform</strong>
+        {visible && result && (
+          <NativeMeasurements
+            key={JSON.stringify([
+              resultKey,
+              measurement?.receipt,
+              selected,
+              measurementCursors,
+              visibleCursors,
+              measurement?.fileId,
+            ])}
+            context={measurement}
+            vectors={selected}
+            start={result.time[0]}
+            end={duration ?? result.time[result.time.length - 1]}
+            cursors={measurementCursors}
+          />
+        )}
         {(running || stopped) && (
           <span className="simulation-footer-status" role="status">
             {running ? 'Live · Running…' : result ? 'Stopped · Partial results' : 'Stopped'}
@@ -1134,24 +1183,7 @@ export default function SimulationWaveforms({
                     const history = histories[trace.vector] ?? initialWaveformHistory();
                     const view = history.present;
                     const zoomMode = zoomModes[trace.vector] !== false;
-                    const timeAxis = (view.time && validWaveformTime(result.time, view.time)
-                      ? view.time
-                      : null) ?? {
-                      min:
-                        view.range === 'tail'
-                          ? Math.max(
-                              result.time[0],
-                              result.time.at(-1)! -
-                                (frequency
-                                  ? 10 / frequency
-                                  : (result.time.at(-1)! - result.time[0]) * 0.1),
-                            )
-                          : result.time[0],
-                      max:
-                        (running || stopped) && view.range === 'full' && duration
-                          ? duration
-                          : result.time.at(-1)!,
-                    };
+                    const timeAxis = axisFor(result, view);
                     return (
                       <div
                         className="simulation-plot"

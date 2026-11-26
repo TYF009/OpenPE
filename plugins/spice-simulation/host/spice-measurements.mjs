@@ -1,23 +1,31 @@
+import { createResponseMeasurement } from './spice-response.mjs';
 import { readNativeSpiceRows } from './spice-raw.mjs';
 
 /** Host-only. The caller supplies the accepted run's host-resolved raw file.
  * @param {string} file
  * @param {import('../domain/spice').SpiceDeck} deck
- * @param {{vector: string, startS: number, endS: number}} request
+ * @param {{vector: string, startS: number|null, endS: number|null, response?: {initial:number,target:number,tolerance:number}}} request
  * @param {AbortSignal} [signal]
+ * @param {string} [expectedSha256]
+ * @returns {Promise<import('../domain/measurement').NativeIntervalMeasurement>}
  */
-export async function measureNativeInterval(file, deck, request, signal) {
-  const { vector, startS, endS } = request;
+export async function measureNativeInterval(file, deck, request, signal, expectedSha256) {
+  const { vector } = request;
+  const full = request.startS === null && request.endS === null;
+  let startS = full ? 0 : request.startS;
+  let endS = full ? Infinity : request.endS;
   const index = deck.traces.findIndex((trace) => trace.vector === vector);
   if (index < 0) throw new Error('Unknown waveform vector.');
   if (
-    !Number.isFinite(startS) ||
-    !Number.isFinite(endS) ||
-    startS < 0 ||
-    endS <= startS ||
-    endS > deck.stop
+    !full &&
+    (!Number.isFinite(startS) ||
+      !Number.isFinite(endS) ||
+      startS < 0 ||
+      endS <= startS ||
+      endS > deck.stop)
   )
     throw new Error('Invalid measurement interval.');
+  const response = request.response ? createResponseMeasurement(request.response) : null;
   let previousTime, previousValue, origin;
   let meanOffset = 0,
     variance = 0,
@@ -30,6 +38,7 @@ export async function measureNativeInterval(file, deck, request, signal) {
     (row) => {
       const time = row[0],
         value = row[index + 1];
+      if (full && previousTime === undefined) startS = time;
       if (previousTime === undefined && time > startS) throw new Error('Missing interval start.');
       if (previousTime !== undefined && time > startS && previousTime < endS) {
         const left = Math.max(startS, previousTime),
@@ -40,6 +49,7 @@ export async function measureNativeInterval(file, deck, request, signal) {
           previousValue - origin + slopeDelta * ((t - previousTime) / (time - previousTime));
         const a = interpolate(left),
           b = interpolate(right);
+        response?.segment(left, right, origin + a, origin + b);
         const weight = (right - left) / (right - startS);
         const delta = (a + b) / 2 - meanOffset;
         variance =
@@ -53,7 +63,9 @@ export async function measureNativeInterval(file, deck, request, signal) {
       previousValue = value;
     },
     signal,
+    expectedSha256,
   );
+  if (full) endS = coveredEnd;
   if (coveredEnd !== endS) throw new Error('Missing interval end.');
   const mean = origin + meanOffset,
     acRms = Math.sqrt(variance);
@@ -75,7 +87,25 @@ export async function measureNativeInterval(file, deck, request, signal) {
     startS,
     endS,
     sampleCount,
+    rippleRatio:
+      Math.abs(mean) <=
+      Number.EPSILON * Math.max(Math.abs(metrics.minimum), Math.abs(metrics.maximum))
+        ? null
+        : acRms / Math.abs(mean),
     method: 'native-piecewise-linear-v1',
     ...metrics,
+    ...(response
+      ? {
+          response: {
+            ...response.finish(),
+            ...request.response,
+            steadyWindowError:
+              metrics.minimum >= request.response.target - request.response.tolerance &&
+              metrics.maximum <= request.response.target + request.response.tolerance
+                ? request.response.target - mean
+                : null,
+          },
+        }
+      : {}),
   };
 }

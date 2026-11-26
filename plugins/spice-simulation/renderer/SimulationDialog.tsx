@@ -158,6 +158,7 @@ export default function SimulationDialog({
   const [convergenceFailure, setConvergenceFailure] = useState(false);
   const [running, setRunning] = useState(false);
   const [stopped, setStopped] = useState(false);
+  const [measurementReceipt, setMeasurementReceipt] = useState<string>();
   const [storedResult, setResult] = useState<SimulationResult | null>(null);
   const [liveResult, setLiveResult] = useState<SimulationResult | null>(null);
   const [runConfig, setRunConfig] = useState<TransientConfig | null>(null);
@@ -301,6 +302,7 @@ export default function SimulationDialog({
       try {
         await paintAnalysisLoading(control.signal);
         const response = await api('simulation/result', {
+          headers: { Accept: 'application/json; native-measurements=1' },
           method: 'POST',
           signal: control.signal,
           body: JSON.stringify({ source: requestSource, ...(discover ? {} : { config }), fileId }),
@@ -341,6 +343,7 @@ export default function SimulationDialog({
             ) as Record<NumericKey, string>,
           );
         }
+        setMeasurementReceipt(received.measurementReceipt);
         setRunConfig(restoredConfig);
         setStopped(false);
         setResultKey((key) => key + 1);
@@ -487,7 +490,7 @@ export default function SimulationDialog({
         method: 'POST',
         body: JSON.stringify({ source: requestSource, config, ...(fileId ? { fileId } : {}) }),
         signal: control.signal,
-        headers: { Accept: 'text/event-stream' },
+        headers: { Accept: 'text/event-stream; native-measurements=1' },
       });
       if (response.headers.get('content-type')?.includes('text/event-stream')) {
         if (!response.body) throw new Error('Simulation stream is unavailable. Restart OpenPE.');
@@ -518,6 +521,7 @@ export default function SimulationDialog({
         )
           throw new Error('The project changed. Run the simulation again to store its models.');
         resultSource.current = snapshot;
+        setMeasurementReceipt((completed as { measurementReceipt?: string }).measurementReceipt);
         setResult(data);
         setLiveResult(null);
         setSelected((items) =>
@@ -980,6 +984,22 @@ export default function SimulationDialog({
             running={running}
             stopped={stopped}
             resultKey={resultKey}
+            measurement={
+              measurementReceipt &&
+              fileId &&
+              runConfig &&
+              result === storedResult &&
+              !running &&
+              !stopped &&
+              !sourcePending
+                ? {
+                    receipt: measurementReceipt,
+                    source: requestSource,
+                    fileId,
+                    config: runConfig,
+                  }
+                : undefined
+            }
             duration={(runConfig ?? config).stop}
             presentationRef={waveformPresentation}
             message={

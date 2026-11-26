@@ -1794,3 +1794,5 @@ and STEP bytes through existing granted writers. Prepared metadata is no grant
 and cannot choose paths, model bodies or URLs. [Libraries](LIBRARIES.md#nextpcb-online-catalog)
 owns NextPCB asset matching and limits. [JLCPCB](LIBRARIES.md#jlcpcb-online-catalog)
 owns EasyEDA package conversion and attribution.
+
+The read-only POST route `/api/simulation/measure` accepts the saved project grant ID, source, transient settings, accepted measurement receipt and one vector with interval endpoints in seconds. It reuses completed-run preparation and rechecks plugin availability and cancellation. Output includes native measurement units, method, raw SHA-256, simulation key and solver version. Session receipts are available on eligible transient completions and result lookups. See [Simulation](SIMULATION.md#native-interval-measurements).

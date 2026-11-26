@@ -1,0 +1,33 @@
+export type NativeIntervalMeasurement = {
+  vector: string;
+  unit: 'V' | 'A';
+  integralUnit: string;
+  startS: number;
+  endS: number;
+  sampleCount: number;
+  mean: number;
+  rms: number;
+  acRms: number;
+  minimum: number;
+  maximum: number;
+  peakToPeak: number;
+  integral: number;
+  rippleRatio: number | null;
+  response?: {
+    periodS: number | null;
+    frequencyHz: number | null;
+    duty: number | null;
+    cycles: number;
+    riseTimeS: number | null;
+    fallTimeS: number | null;
+    overshootRatio: number;
+    undershootRatio: number;
+    observedSettlingS: number | null;
+    endpointError: number;
+    initial: number;
+    target: number;
+    tolerance: number;
+    steadyWindowError: number | null;
+  };
+  method: 'native-piecewise-linear-v1';
+};

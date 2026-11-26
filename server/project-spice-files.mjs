@@ -2,6 +2,8 @@ import { spiceProjectDirectory } from './plugin-project-format.cjs';
 import { createHash } from 'node:crypto';
 import { copyFile, lstat, mkdir, open, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createReadStream } from 'node:fs';
+import { measureNativeInterval } from '../plugins/spice-simulation/host/spice-measurements.mjs';
 import { validatedSimulationResult } from '../plugins/spice-simulation/host/spice-format.mjs';
 import {
   analysisFilename,
@@ -15,6 +17,9 @@ import { logicalSuffixOfCanonical } from './host-path.cjs';
 const normalize = (file) => (process.platform === 'win32' ? file.toLowerCase() : file);
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const outputs = ['circuit.cir', 'waveforms.raw', 'waveforms.txt', 'solver.log'];
+// Session-owned identity of the last accepted publication at each destination.
+// Project files alone cannot mint trusted measurement evidence.
+const acceptedRuns = new Map();
 const configIds = ['inputId', 'pwmId', 'outputId', 'switchId', 'currentId'];
 const configNumbers = ['voltage', 'frequency', 'duty', 'stop', 'step'];
 /** Validate persisted settings before using them to compile a current-source deck. */
@@ -184,6 +189,7 @@ export function createProjectSpiceStore(resolveFile) {
   const stem = path.basename(projectFile, path.extname(projectFile));
   const manifestName = analysisFilename(stem, 'manifest.json');
   let nativeParent;
+  let receipt;
   async function root(create) {
     const current = resolveFile();
     if (!current || normalize(path.resolve(current)) !== normalize(projectFile))
@@ -273,6 +279,44 @@ export function createProjectSpiceStore(resolveFile) {
     }
   }
   return {
+    receipt: () => receipt,
+    async measure(key, deck, request, signal, selectedReceipt) {
+      validateKey(key);
+      return locked(signal, async () => {
+        const parent = await root(false);
+        const accepted = acceptedRuns.get(normalize(projectFile));
+        if (!parent || !accepted || accepted.key !== key || accepted.receipt !== selectedReceipt)
+          throw new Error('Native measurement evidence is unavailable for this run.');
+        const saved = await record(key, signal, deck);
+        if (!saved || digest(JSON.stringify(saved.manifest)) !== accepted.manifestDigest)
+          throw new Error('The accepted simulation record has changed.');
+        const raw = path.join(parent, analysisFilename(stem, 'waveforms.raw'));
+        const measurement = await measureNativeInterval(
+          raw,
+          deck,
+          request,
+          signal,
+          accepted.rawDigest,
+        );
+        if ((await root(false)) !== parent || acceptedRuns.get(normalize(projectFile)) !== accepted)
+          throw new Error('The measurement project or result changed.');
+        for (const name of [
+          manifestName,
+          analysisFilename(stem, 'result.json'),
+          analysisFilename(stem, 'waveforms.raw'),
+        ]) {
+          if (!sameFile(saved.identities.get(name), await regular(path.join(parent, name))))
+            throw new Error('The accepted simulation artifacts changed during measurement.');
+        }
+        signal.throwIfAborted();
+        return {
+          ...measurement,
+          key,
+          rawSha256: accepted.rawDigest,
+          solverVersion: saved.manifest.solverVersion,
+        };
+      });
+    },
     async read(key, deck, signal, identity) {
       validateKey(key);
       return locked(signal, async () => {
@@ -287,6 +331,11 @@ export function createProjectSpiceStore(resolveFile) {
           throw new Error(
             'The saved simulation solver identity does not match its verified inputs.',
           );
+        const accepted = acceptedRuns.get(normalize(projectFile));
+        receipt =
+          accepted?.manifestDigest === digest(JSON.stringify(saved.manifest))
+            ? accepted.receipt
+            : undefined;
         return saved.result;
       });
     },
@@ -352,6 +401,10 @@ export function createProjectSpiceStore(resolveFile) {
           await writeFile(path.join(staging, manifestName), JSON.stringify(manifest), {
             flag: 'wx',
           });
+          const hash = createHash('sha256');
+          const stagedRaw = path.join(staging, analysisFilename(stem, 'waveforms.raw'));
+          for await (const bytes of createReadStream(stagedRaw, { signal })) hash.update(bytes);
+          const rawDigest = hash.digest('hex');
           await publishAnalysisFiles({
             directory: parent,
             staging,
@@ -367,6 +420,16 @@ export function createProjectSpiceStore(resolveFile) {
                 throw new Error('The simulation project directory changed.');
             },
           });
+          const destination = normalize(projectFile);
+          acceptedRuns.delete(destination);
+          receipt = digest(key + rawDigest + digest(JSON.stringify(manifest)));
+          acceptedRuns.set(destination, {
+            receipt,
+            key,
+            rawDigest,
+            manifestDigest: digest(JSON.stringify(manifest)),
+          });
+          if (acceptedRuns.size > 128) acceptedRuns.delete(acceptedRuns.keys().next().value);
         } finally {
           await discardAnalysisStaging(staging, nextNames);
         }

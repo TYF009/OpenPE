@@ -444,7 +444,19 @@ export function registerSpice(
       if (!res.destroyed) {
         if (control.signal.aborted)
           res.status(409).json({ error: 'Simulation result lookup cancelled.' });
-        else res.json({ result, ...(result ? { config } : {}) });
+        else
+          res.json({
+            result,
+            ...(result
+              ? {
+                  config,
+                  ...(req.headers?.accept?.includes('native-measurements=1') &&
+                  prepared.projectResults?.receipt?.()
+                    ? { measurementReceipt: prepared.projectResults.receipt() }
+                    : {}),
+                }
+              : {}),
+          });
       }
     } catch (error) {
       if (!res.destroyed)
@@ -457,6 +469,54 @@ export function registerSpice(
       lookups.delete(control);
     }
   });
+  if (resultFiles)
+    app.post('/api/simulation/measure', async (req, res) => {
+      const control = new AbortController();
+      res.on('close', () => control.abort());
+      if (lookups.size >= 4) return res.status(429).json({ error: 'Simulation analysis is busy.' });
+      lookups.add(control);
+      try {
+        await plugins?.require('spice-simulation@openpe');
+        const { measurementReceipt, request, ...source } = req.body ?? {};
+        if (
+          typeof measurementReceipt !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(measurementReceipt) ||
+          !request ||
+          Object.keys(request).some(
+            (name) => !['endS', 'startS', 'vector', 'response'].includes(name),
+          ) ||
+          (request.response !== undefined &&
+            (!request.response ||
+              Object.keys(request.response).sort().join(',') !== 'initial,target,tolerance')) ||
+          typeof request.vector !== 'string' ||
+          request.vector.length > 256 ||
+          (!(request.startS === null && request.endS === null) &&
+            (!Number.isFinite(request.startS) || !Number.isFinite(request.endS)))
+        )
+          throw new Error('Invalid native measurement request.');
+        const prepared = prepareRequest(source, true);
+        if (!prepared.projectResults || !prepared.deck)
+          throw new Error('Open a completed, saved simulation.');
+        // Resolve the current circuit, model bytes and solver through the same read-only
+        // path as result restoration. Only its host-derived key can select a saved run.
+        const evidence = await resultLoader(
+          prepared.deck,
+          control.signal,
+          prepared.projectModels.store,
+          {
+            read: (key, deck, signal) =>
+              prepared.projectResults.measure(key, deck, request, signal, measurementReceipt),
+          },
+        );
+        await plugins?.require('spice-simulation@openpe');
+        control.signal.throwIfAborted();
+        if (!res.destroyed) res.json(evidence);
+      } catch (error) {
+        if (!res.destroyed) res.status(422).json({ error: publicSpiceFailure(error).message });
+      } finally {
+        lookups.delete(control);
+      }
+    });
   const tiModelRequest = (field, parse, prepare) => async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
@@ -630,6 +690,9 @@ export function registerSpice(
       if (!control.signal.aborted) {
         const completed = {
           ...result,
+          ...(req.headers?.accept?.includes('native-measurements=1') && projectResults?.receipt?.()
+            ? { measurementReceipt: projectResults.receipt() }
+            : {}),
           ...(projectModels.models.length ? { simulationModels: projectModels.models } : {}),
         };
         if (streaming) {

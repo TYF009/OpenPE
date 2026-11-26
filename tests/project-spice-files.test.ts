@@ -768,3 +768,140 @@ test('SPICE storage allows a /var ancestor and rejects a replaced path component
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('accepted native evidence is grant-bound and rejects same-size edits and stale receipts', async (t) => {
+  const { root, source } = await fixture();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  let file: string | undefined = path.join(root, 'buck.kicad_pro');
+  const store = createProjectSpiceStore(() => file);
+  const header = Buffer.from(
+    'Plotname: Transient Analysis\nFlags: real\nNo. Variables: 2\nNo. Points: 2\nVariables:\n0 time time\n1 v(out) voltage\nBinary:\n',
+  );
+  const data = Buffer.alloc(32);
+  data.writeDoubleLE(-1, 8);
+  data.writeDoubleLE(1, 16);
+  data.writeDoubleLE(1, 24);
+  const bytes = Buffer.concat([header, data]);
+  await writeFile(path.join(source, 'waveforms.raw'), bytes);
+  await store.write(
+    key,
+    source,
+    { ...result, traces: [{ ...deck.traces[0], values: [-1, 1] }] },
+    signal(),
+    deck,
+    { ...defaultTransient(switchingStageFixture()), stop: 1 },
+    { identityVersion: 2, solverSha256: 'f'.repeat(64) },
+  );
+  const receipt = store.receipt();
+  const request = { vector: 'v(out)', startS: 0, endS: 1 };
+  const measure = (s = signal()) => store.measure(key, deck, request, s, receipt);
+  const value = await measure();
+  assert.equal(value.rawSha256, createHash('sha256').update(bytes).digest('hex'));
+  assert.equal(value.rippleRatio, null);
+  assert.ok(Math.abs(value.rms - 1 / Math.sqrt(3)) < 1e-14);
+  await assert.rejects(store.measure(key, deck, request, signal(), '0'.repeat(64)), /unavailable/);
+  bytes.writeDoubleLE(2, bytes.length - 8);
+  await writeFile(flat(root, 'waveforms.raw'), bytes);
+  await assert.rejects(measure(), /integrity/);
+  await writeFile(flat(root, 'waveforms.raw'), bytes.subarray(0, -1));
+  await assert.rejects(measure(), /payload/);
+  await assert.rejects(measure(AbortSignal.abort()), /abort/i);
+  file = undefined;
+  await assert.rejects(measure(), /destination changed/);
+});
+
+test('measurement HTTP request binds a lookup receipt to the active saved project', async (t) => {
+  const { root, source } = await fixture();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const file = path.join(root, 'buck.kicad_pro');
+  const grants = new FileGrants();
+  const fileId = grants.create(file);
+  const schematic = switchingStageFixture();
+  const config = defaultTransient(schematic);
+  const compiled = buildSpiceDeck(schematic, config);
+  const traces = compiled.traces;
+  const header = [
+    'Plotname: Transient Analysis',
+    'Flags: real',
+    'No. Variables: ' + (traces.length + 1),
+    'No. Points: 2',
+    'Variables:',
+    '0 time time',
+    ...traces.map((trace, i) =>
+      [i + 1, trace.vector, trace.unit === 'V' ? 'voltage' : 'current'].join(' '),
+    ),
+    'Binary:',
+    '',
+  ].join('\n');
+  const stride = (traces.length + 1) * 8;
+  const data = Buffer.alloc(stride * 2);
+  data.writeDoubleLE(compiled.stop, stride);
+  traces.forEach((_, i) => data.writeDoubleLE(2, stride + (i + 1) * 8));
+  await writeFile(path.join(source, 'waveforms.raw'), Buffer.concat([Buffer.from(header), data]));
+  const files = () => createProjectSpiceStore(() => grants.get(fileId));
+  await files().write(
+    key,
+    source,
+    {
+      ...result,
+      time: [0, compiled.stop],
+      traces: traces.map((trace) => ({ ...trace, values: [0, 2] })),
+    },
+    signal(),
+    compiled,
+    config,
+    { identityVersion: 2, solverSha256: 'f'.repeat(64) },
+  );
+  const server = await startServer({
+    dataDir: root,
+    simulationResultFiles: {
+      forProject: (id: string) => createProjectSpiceStore(() => grants.get(id)),
+    },
+    simulationResultLoader: async (
+      deck: SpiceDeck,
+      signal: AbortSignal,
+      _models: unknown,
+      _root: unknown,
+      store: ReturnType<typeof files>,
+    ) =>
+      store.read(key, deck, signal, {
+        identityVersion: 2,
+        solverSha256: 'f'.repeat(64),
+        solverVersion: result.version,
+      }),
+  });
+  t.after(() => server.close());
+  const post = (route: string, extra: object) =>
+    fetch(server.base + '/api/simulation/' + route, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json; native-measurements=1',
+        'X-OpenPE-Token': server.token,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        fileId,
+        source: serializeProject(createProject(schematic)),
+        config,
+        ...extra,
+      }),
+    });
+  const { measurementReceipt } = await (await post('result', {})).json();
+  assert.match(measurementReceipt, /^[a-f0-9]{64}$/);
+  const query = {
+    measurementReceipt,
+    request: { vector: traces[0].vector, startS: 0, endS: compiled.stop },
+  };
+  const response = await post('measure', query);
+  assert.equal(response.status, 200);
+  const evidence = await response.json();
+  assert.equal(evidence.mean, 1);
+  assert.equal(evidence.key, key);
+  assert.equal(
+    (await post('measure', { ...query, measurementReceipt: '0'.repeat(64) })).status,
+    422,
+  );
+  assert.equal((await post('measure', { ...query, path: source })).status, 422);
+  grants.release(fileId);
+  assert.equal((await post('measure', query)).status, 422);
+});

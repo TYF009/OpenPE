@@ -209,8 +209,14 @@ export async function startServer({
   // Recovery envelopes JSON-escape an already bounded project source string.
   app.use('/api/state', express.json({ limit: '96mb' }));
   // Simulation also wraps a bounded project string in a JSON request envelope.
-  app.use(['/api/simulation/transient', '/api/simulation/result'], express.json({ limit: '24mb' }));
-  app.use(['/api/simulation/ti-model', '/api/simulation/ti-model-search'], express.json({ limit: '2kb' }));
+  app.use(
+    ['/api/simulation/transient', '/api/simulation/result', '/api/simulation/measure'],
+    express.json({ limit: '24mb' }),
+  );
+  app.use(
+    ['/api/simulation/ti-model', '/api/simulation/ti-model-search'],
+    express.json({ limit: '2kb' }),
+  );
   app.use(
     ['/api/thermal/run', '/api/thermal/result', '/api/thermal/spice-sources'],
     express.json({ limit: '24mb' }),

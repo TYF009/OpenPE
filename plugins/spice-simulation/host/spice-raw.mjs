@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { lstat, open } from 'node:fs/promises';
 
 // ngspice names saved device currents i(@device[param]) in raw files. Quoted
@@ -78,8 +79,15 @@ async function readExactly(handle, bytes, position, signal) {
  * @param {import('../domain/spice').SpiceDeck} deck
  * @param {(values: number[]) => void} receive
  * @param {AbortSignal} [signal]
+ * @param {string} [expectedSha256]
  */
-export async function readNativeSpiceRows(file, deck, receive, signal = undefined) {
+export async function readNativeSpiceRows(
+  file,
+  deck,
+  receive,
+  signal = undefined,
+  expectedSha256 = undefined,
+) {
   signal?.throwIfAborted();
   const initial = await lstat(file);
   if (!initial.isFile() || initial.isSymbolicLink())
@@ -93,6 +101,10 @@ export async function readNativeSpiceRows(file, deck, receive, signal = undefine
     await readExactly(handle, prefix, 0, signal);
     const header = nativeHeader(prefix, deck);
     if (!header) throw new Error('Invalid native waveform header.');
+    const hash =
+      expectedSha256 === undefined
+        ? null
+        : createHash('sha256').update(prefix.subarray(0, header.offset));
     const rowBytes = (deck.traces.length + 1) * 8;
     const payload = info.size - header.offset;
     if (
@@ -111,6 +123,7 @@ export async function readNativeSpiceRows(file, deck, receive, signal = undefine
       const chunk = Buffer.alloc(rows * rowBytes);
       const position = header.offset + count * rowBytes;
       await readExactly(handle, chunk, position, signal);
+      hash?.update(chunk);
       for (let row = 0; row < rows; row++) {
         signal?.throwIfAborted();
         const values = header.columns.map((column) =>
@@ -144,6 +157,8 @@ export async function readNativeSpiceRows(file, deck, receive, signal = undefine
     )
       throw new Error('The native waveform file changed while reading.');
     signal?.throwIfAborted();
+    if (hash && hash.digest('hex') !== expectedSha256)
+      throw new Error('Native waveform integrity check failed.');
     return count;
   } finally {
     await handle.close();
