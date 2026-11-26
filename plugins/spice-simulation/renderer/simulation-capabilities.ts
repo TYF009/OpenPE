@@ -194,7 +194,7 @@ export function registerSimulationCapabilities(
         id: 'simulation.measure',
         kind: 'query',
         description:
-          'Measure an accepted native waveform. Give vector and interval in seconds. Optional spectral settings return peak frequencies, harmonics, THD and sampling metadata. Explicit voltage/current ports return signed power, energy and forward efficiency. Response thresholds use trace units.',
+          'Measure an accepted native waveform. Give vector and interval in seconds. Optional spectral settings return peak frequencies, harmonics, THD and sampling metadata. Explicit voltage/current ports return signed power, energy and transient output/input ratio with efficiency qualification. Response thresholds use trace units.',
         available: () =>
           adapter.available() === true ? (adapter.canMeasure?.() ?? true) : adapter.available(),
         inputSchema: {

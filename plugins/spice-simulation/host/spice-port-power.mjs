@@ -71,7 +71,7 @@ export function createPortMeasurement(ports, deck) {
       const [inputW, outputW] = energy.map((x) => x / duration);
       if (![...energy, ...peak, ...endW, inputW, outputW, inputW - outputW].every(Number.isFinite))
         throw Error('Power exceeds numerical range.');
-      const efficiency =
+      const intervalPowerRatio =
         inputW > Number.EPSILON * peak[0] && outputW >= 0 ? outputW / inputW : null;
       return {
         ports,
@@ -81,7 +81,9 @@ export function createPortMeasurement(ports, deck) {
         outputJ: energy[1],
         inputEndW: endW[0],
         outputEndW: endW[1],
-        efficiency: Number.isFinite(efficiency) ? efficiency : null,
+        intervalPowerRatio: Number.isFinite(intervalPowerRatio) ? intervalPowerRatio : null,
+        efficiency: null,
+        efficiencyQualification: 'Stored-energy change and periodic steady state are unverified.',
         netW: inputW - outputW,
       };
     },

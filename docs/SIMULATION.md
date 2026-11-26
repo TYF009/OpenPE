@@ -388,8 +388,28 @@ Without an explicit fundamental, the strongest AC peak gives a bin-centre estima
 
 ### Power ports and evidence
 
-Select explicit input and output voltage/current vectors and current directions. Voltage is relative to circuit ground. Orient input current into the converter and output current toward its load. The host integrates their quadratic piecewise-linear product exactly on each clipped segment. Forward efficiency requires positive input and nonnegative output. Endpoint watts are instantaneous at the reported interval end. A matching saved dissipation interval supplies supported component losses. Remaining net watts include changes in stored energy and unmodeled paths.
+Select explicit input and output voltage/current vectors and current directions. Voltage is relative to circuit ground. Orient input current into the converter and output current toward its load. The host integrates their quadratic piecewise-linear product exactly on each clipped segment. Interval output/input ratio requires positive input and nonnegative output. Steady-state efficiency remains unavailable because the accepted traces do not establish periodic storage balance or complete model coverage. Endpoint watts are instantaneous at the reported interval end. A matching saved dissipation interval supplies supported component losses. Remaining net watts include changes in stored energy and unmodeled paths.
 
 Engineering evidence copies a review report or structured JSON through the application's clipboard control. Evidence includes transient settings, analysis request, source fingerprint, simulation identity, native-byte digest, solver version, units, interval and algorithm metadata.
 
 The desktop Engineering evidence panel can export a JSON record or a self-contained HTML report. The host repeats each recorded measurement against the current grant and receipt before opening the save dialog. Both formats include the interval, solver identity, source and raw hashes, analysis settings and units. Use the dedicated .wavelab.json and .wavelab.html filename endings.
+
+### Control reference and isolated parameter studies
+
+In Waveforms, open Measurements and choose Expand analysis. Control evaluates an ideal AC voltage source feeding a series resistor and an unloaded shunt capacitor, with output across the capacitor. Enter resistance, capacitance and sweep limits. The complex ratio is 1/(1+j2πfRC). The plots use 129 logarithmic frequencies, 20 log10 magnitude in dB relative to 1 V/V and the continuous principal phase between 0 and −90 degrees. The displayed corner is the half-power frequency. The reference is independent of the active switching design. Switching-converter return-ratio injection and stability margins require a defined feedback loop and operating point.
+
+Run an isolated ideal-switching study from the repository with the installed native solver:
+
+    node --import tsx scripts/waveform-study.mts design.kicad_pro settings.json output-directory
+
+Choose an existing output directory outside the source project. Specify a trace vector, a minimum acceptable interval mean, and one or two participating R, L or C references in the primary schematic. Grid axes use positive SI values or min, max and steps. Uniform axes use a fractional tolerance relative to their nominal component values. An unsigned integer seed and count reproduce draws in axis order. Each invocation creates a fresh study directory, up to 32 sequential native project copies, independent solver receipts and per-run artifacts. Ctrl+C requests cancellation. The original project is read once. The service checks the same simulation and measurement contracts as desktop runs.
+
+Example grid configuration:
+
+    {"mode":"grid","axes":[{"ref":"R1","values":[8,12]},{"ref":"L1","min":0.000018,"max":0.000026,"steps":2}],"vector":"v(n4)","minimumMean":12}
+
+Example tolerance configuration:
+
+    {"mode":"uniform","seed":209,"count":6,"axes":[{"ref":"R1","tolerance":0.05}],"vector":"v(n4)","minimumMean":12}
+
+Open study.html for curves, reduced overlays, constraint comparison, Pareto membership, two-axis heatmap or the eight-bin tolerance histogram. The JSON retains native interval evidence and the planned, completed, failed and unstarted cases. Measurements use the final fifth of simulated time. Reported percentiles use linear interpolation between sorted completed samples at (n−1)p. Pearson coefficients describe sample association. Pareto membership maximizes mean and minimizes peak-to-peak for this comparison. Choose Expand analysis → Explore to inspect a local study.json in the desktop. Imported reports are review material; live measurement eligibility still requires the host's accepted receipt.

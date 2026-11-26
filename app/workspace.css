@@ -9896,3 +9896,11 @@ body:has(.desktop-titlebar) .surface-dialog::backdrop {
 .simulation-measurement-panel input[type='checkbox'], .simulation-overview input {accent-color:var(--accent);}
 .simulation-measurement-panel select {border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--text);padding:3px;}
 .simulation-frequency-ticks {display:flex;justify-content:space-between;font-size:var(--font-small);font-variant-numeric:tabular-nums;color:var(--muted);}
+.simulation-measurement-panel[data-expanded='true'] {
+  position: static;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  padding: 0;
+}

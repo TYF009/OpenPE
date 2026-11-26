@@ -20,14 +20,15 @@ test('signed port energy integrates a clipped quadratic exactly', () => {
   assert.equal(p.inputJ, 2 * (0.75 ** 3 - 0.25 ** 3));
   assert.equal(p.outputJ, 0.5);
   assert.equal(p.outputEndW, 1);
-  assert.equal(p.efficiency, p.outputJ / p.inputJ);
+  assert.equal(p.intervalPowerRatio, p.outputJ / p.inputJ);
+  assert.equal(p.efficiency, null);
   assert.equal(p.netW, p.inputW - p.outputW);
 });
 test('zero and reversed input leave forward efficiency undefined', () => {
   for (const i of [0, 2]) {
     const meter = createPortMeasurement(ports, deck);
     meter.segment([0, 1, i, 1, 1], [1, 1, i, 1, 1], 0, 1);
-    assert.equal(meter.finish(1).efficiency, null);
+    assert.equal(meter.finish(1).intervalPowerRatio, null);
   }
   assert.throws(() => createPortMeasurement({ ...ports, output: ports.input }, deck), /distinct/);
   assert.throws(

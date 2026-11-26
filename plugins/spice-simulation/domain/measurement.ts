@@ -22,7 +22,9 @@ export type NativeIntervalMeasurement = {
     outputJ: number;
     inputEndW: number;
     outputEndW: number;
-    efficiency: number | null;
+    intervalPowerRatio: number | null;
+    efficiency: null;
+    efficiencyQualification: string;
     netW: number;
     losses?: { vector: string; powerW: number }[];
     residualW?: number;
