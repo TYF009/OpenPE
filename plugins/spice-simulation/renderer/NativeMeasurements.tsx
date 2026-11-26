@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { NativeIntervalMeasurement } from '../domain/measurement';
-import styles from './NativeMeasurements.module.css';
 import { api } from '@/lib/bridge';
 import type { TransientConfig } from '../domain/spice';
 
@@ -112,7 +111,7 @@ export default function NativeMeasurements({
     }
   }
   return (
-    <div className={styles.container}>
+    <div className="simulation-measurements">
       <button
         type="button"
         className="dialog-button quiet"
@@ -125,7 +124,7 @@ export default function NativeMeasurements({
         Measurements
       </button>
       {open && (
-        <section aria-label="Native waveform measurements" className={styles.panel}>
+        <section aria-label="Native waveform measurements" className="simulation-measurement-panel">
           {!context ? (
             <p>Native evidence is unavailable for this result.</p>
           ) : !vectors.length ? (
