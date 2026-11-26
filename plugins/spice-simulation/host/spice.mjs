@@ -483,7 +483,7 @@ export function registerSpice(
           !/^[a-f0-9]{64}$/.test(measurementReceipt) ||
           !request ||
           Object.keys(request).some(
-            (name) => !['endS', 'startS', 'vector', 'response', 'spectrum'].includes(name),
+            (name) => !['endS', 'startS', 'vector', 'response', 'spectrum', 'ports'].includes(name),
           ) ||
           (request.response !== undefined &&
             (!request.response ||
@@ -510,7 +510,19 @@ export function registerSpice(
         );
         await plugins?.require('spice-simulation@openpe');
         control.signal.throwIfAborted();
-        if (!res.destroyed) res.json(evidence);
+        if (!res.destroyed)
+          res.json({
+            ...evidence,
+            provenance: {
+              projectId: prepared.project.schematic.id,
+              sourceSha256: createHash('sha256').update(source.source).digest('hex'),
+              transient: prepared.config,
+              analysis: request,
+              coverage: 'verified-native-interval',
+              assumptions: prepared.deck.assumptions,
+              algorithm: 'openpe-native-analysis-v1',
+            },
+          });
       } catch (error) {
         if (!res.destroyed) res.status(422).json({ error: publicSpiceFailure(error).message });
       } finally {

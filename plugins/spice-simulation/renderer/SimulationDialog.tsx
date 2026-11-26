@@ -16,6 +16,7 @@ import {
   type TransientConfig,
 } from '@/plugins/spice-simulation/domain/spice';
 import { createPortal } from 'react-dom';
+import { queryNativeEvidence } from './native-analysis';
 import SimulationWaveforms from './SimulationWaveforms';
 import AnalysisComponents from '../../../components/AnalysisComponents';
 import SavedResultLoading, {
@@ -701,6 +702,19 @@ export default function SimulationDialog({
     if (input.selected) setSelected(input.selected);
     return afterRender(signal);
   }
+  const nativeContext =
+    measurementReceipt &&
+    fileId &&
+    runConfig &&
+    result &&
+    result === storedResult &&
+    !running &&
+    !stopped &&
+    !sourcePending
+      ? { receipt: measurementReceipt, fileId, source: requestSource, config: runConfig }
+      : undefined;
+  const activeNativeContext = useRef(nativeContext);
+  activeNativeContext.current = nativeContext;
   capabilityAdapter.current = {
     available: () => (capabilityHost ? workbenchPluginAvailability(SPICE_PLUGIN_ID) : true),
     canRun: () =>
@@ -720,6 +734,37 @@ export default function SimulationDialog({
                     ? true
                     : status?.error ||
                       'The bundled solver is not ready. Open Simulation and retry.'),
+    canMeasure: () =>
+      nativeContext ? true : 'Choose a completed native result with verified evidence.',
+    measure: async (input, signal) => {
+      if (!nativeContext) throw new Error('No accepted native waveform.');
+      const spectrum = (input as { spectrum?: object }).spectrum;
+      const data = await queryNativeEvidence(
+        nativeContext,
+        { ...input, ...(spectrum ? { spectrum: { fundamentalHz: null, ...spectrum } } : {}) },
+        signal,
+      );
+      const current = activeNativeContext.current;
+      if (
+        current?.receipt !== nativeContext.receipt ||
+        current.source !== nativeContext.source ||
+        current.fileId !== nativeContext.fileId
+      )
+        throw new Error('The selected simulation result changed.');
+      if (data.spectrum) {
+        const { amplitude, psd, frames, ...metadata } = data.spectrum;
+        data.spectrum = {
+          ...metadata,
+          peaks: metadata.peaks.map((k: number) => ({
+            frequencyHz: k * metadata.dfHz,
+            amplitude: amplitude[k],
+            psd: psd[k],
+          })),
+          frameCount: frames.length,
+        };
+      }
+      return data;
+    },
     read: readSimulationContext,
     configure,
     probes: configureProbes,
@@ -743,6 +788,8 @@ export default function SimulationDialog({
       registerSimulationCapabilities(host, {
         available: () => capabilityAdapter.current!.available(),
         canRun: () => capabilityAdapter.current!.canRun(),
+        canMeasure: () => capabilityAdapter.current!.canMeasure!(),
+        measure: (input, signal) => capabilityAdapter.current!.measure!(input, signal),
         read: () => capabilityAdapter.current!.read(),
         configure: (input, signal) => capabilityAdapter.current!.configure(input, signal),
         probes: (input, signal) => capabilityAdapter.current!.probes(input, signal),
@@ -984,22 +1031,7 @@ export default function SimulationDialog({
             running={running}
             stopped={stopped}
             resultKey={resultKey}
-            measurement={
-              measurementReceipt &&
-              fileId &&
-              runConfig &&
-              result === storedResult &&
-              !running &&
-              !stopped &&
-              !sourcePending
-                ? {
-                    receipt: measurementReceipt,
-                    source: requestSource,
-                    fileId,
-                    config: runConfig,
-                  }
-                : undefined
-            }
+            measurement={nativeContext}
             duration={(runConfig ?? config).stop}
             presentationRef={waveformPresentation}
             message={

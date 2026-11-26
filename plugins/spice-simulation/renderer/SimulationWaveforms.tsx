@@ -1088,6 +1088,7 @@ export default function SimulationWaveforms({
             ])}
             context={measurement}
             vectors={selected}
+            traces={result.traces} lossVectors={result.dissipation?.powers.map(p=>p.vector)}
             start={result.time[0]}
             end={duration ?? result.time[result.time.length - 1]}
             viewport={

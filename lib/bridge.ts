@@ -65,14 +65,8 @@ declare global {
       revealFile(fileId: string): Promise<{ status: 'revealed' | 'needs-save' }>;
       projectDirectory(fileId: string): Promise<ProjectDirectoryListing>;
       chooseComponentModel(fileId: string): Promise<{ path: string } | null>;
-      chooseSpiceModel(
-        fileId: string,
-        currentLibrary?: string,
-      ): Promise<SpiceModelCatalog | null>;
-      inspectSpiceModel(
-        fileId: string,
-        library: string,
-      ): Promise<SpiceModelCatalog | null>;
+      chooseSpiceModel(fileId: string, currentLibrary?: string): Promise<SpiceModelCatalog | null>;
+      inspectSpiceModel(fileId: string, library: string): Promise<SpiceModelCatalog | null>;
       projectFilePreview(options: { fileId: string; id: string }): Promise<ProjectFilePreview>;
       projectFilePdf(options: { fileId: string; id: string }): Promise<ProjectFilePdf>;
       projectFileWrite(options: ProjectFileWrite): Promise<ProjectFilePreview>;
@@ -97,6 +91,11 @@ declare global {
         name: string;
         format: ProjectExportFormat;
       }): Promise<{ name: string; format: ProjectExportFormat } | null>;
+      exportEvidence(options: {
+        context: object;
+        requests: object[];
+        format: 'json' | 'html';
+      }): Promise<{ name: string } | null>;
       exportImage(options: {
         dataUrl: string;
         width: number;

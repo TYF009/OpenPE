@@ -29,7 +29,8 @@ for (const window of ['Rectangular', 'Hann', 'Hamming', 'Blackman']) {
     ).finish(1e9);
     near(s.amplitude[16], 2, 1e-12);
     near(s.amplitude[32], 0.2, 1e-12);
-    assert.notEqual(s.thd,null); near(s.thd!, 0.1, 1e-12);
+    assert.notEqual(s.thd, null);
+    near(s.thd!, 0.1, 1e-12);
     near(s.psd.reduce((a, b) => a + b) * s.dfHz, 2.02, 1e-12);
     near(s.dc, 1e9, 1e-8);
   });
@@ -68,4 +69,9 @@ test('DC, Nyquist, chirp ridge, cancellation and missing coverage', async () => 
   const partial = createSpectrum({ count: 256, window: 'Hann', fundamentalHz: null }, 0, 1);
   partial.segment(0, 0.3, 1, 1, 0.3);
   await assert.rejects(partial.finish(0), /coverage/);
+});
+
+test('THD omits a requested fundamental below transform roundoff', async () => {
+  const result = await sample((t) => Math.sin(2 * Math.PI * 32 * t), 'Rectangular', 16).finish(0);
+  assert.equal(result.thd, null);
 });

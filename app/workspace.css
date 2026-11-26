@@ -9891,3 +9891,8 @@ body:has(.desktop-titlebar) .surface-dialog::backdrop {
 .simulation-overview label {display:flex;align-items:center;gap:4px;}
 .simulation-spectrum {border-block:1px solid var(--line);padding-block:6px;}
 .simulation-spectrum canvas {image-rendering:pixelated;}
+.simulation-measurement-panel:has(.simulation-spectrum) {width:min(36rem,75vw);}
+.simulation-measurement-panel label:has(>input[type='checkbox']) {display:inline-flex;width:auto;gap:5px;align-items:center;margin-inline-end:10px;}
+.simulation-measurement-panel input[type='checkbox'], .simulation-overview input {accent-color:var(--accent);}
+.simulation-measurement-panel select {border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--text);padding:3px;}
+.simulation-frequency-ticks {display:flex;justify-content:space-between;font-size:var(--font-small);font-variant-numeric:tabular-nums;color:var(--muted);}

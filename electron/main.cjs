@@ -18,7 +18,7 @@ const {
 const { FileGrants } = require('./file-grants.cjs');
 const { RecentProjects } = require('./recent-projects.cjs');
 const { createNativeSave } = require('./native-save.cjs');
-const { createNativeExport } = require('./native-export.cjs');
+const { createNativeExport, createEvidenceExport } = require('./native-export.cjs');
 const { createImageExport } = require('./image-export.cjs');
 const { createEnclosureExport } = require('./enclosure-export.cjs');
 const { readNativeProject } = require('./native-project.cjs');
@@ -246,7 +246,9 @@ app.whenReady().then(async () => {
     if (typeof value !== 'boolean') throw new Error('Invalid Raw KiCad mode.');
     if (value === rawMode) return;
     if (nativeRequests || rawPicker || (value && closePending))
-      throw new Error('Wait for the current native file operation to finish before switching modes.');
+      throw new Error(
+        'Wait for the current native file operation to finish before switching modes.',
+      );
     service.setRawKiCadMode(value);
     rawMode = value;
     ++rawEpoch;
@@ -276,7 +278,13 @@ app.whenReady().then(async () => {
     if (site === 'easyeda') return shell.openExternal('https://easyeda.com/');
     throw new Error('Unknown library homepage.');
   });
-  registerPluginInstaller({ ipcMain: workbenchIpc, dialog, authorize: trusted, getWindow: () => win, service });
+  registerPluginInstaller({
+    ipcMain: workbenchIpc,
+    dialog,
+    authorize: trusted,
+    getWindow: () => win,
+    service,
+  });
   registerCursorCredential({ ipcMain: workbenchIpc, authorize: trusted, store: cursorCredentials });
   registerWorkspaceRecovery({
     ipcMain: workbenchIpc,
@@ -536,6 +544,26 @@ app.whenReady().then(async () => {
   workbenchIpc.handle('openpe:export', async (event, options) => {
     trusted(event);
     return nativeExport(options, () => trusted(event));
+  });
+  let evidenceExport;
+  workbenchIpc.handle('openpe:export-evidence', async (event, options) => {
+    trusted(event);
+    evidenceExport ??= createEvidenceExport({
+      fileGrants,
+      atomicWrite,
+      showSaveDialog: (options) => dialog.showSaveDialog(win, options),
+      async measure(body) {
+        const response = await fetch(service.base + '/api/simulation/measure', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-OpenPE-Token': service.token },
+          body: JSON.stringify(body),
+        });
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error || 'Native evidence is unavailable.');
+        return result;
+      },
+    });
+    return evidenceExport(options, () => trusted(event));
   });
   const imageExport = createImageExport({
     atomicWrite,

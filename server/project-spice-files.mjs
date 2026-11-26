@@ -309,9 +309,12 @@ export function createProjectSpiceStore(resolveFile) {
             throw new Error('The accepted simulation artifacts changed during measurement.');
         }
         signal.throwIfAborted();
-        return {
+        const heat=saved.result.dissipation, power=measurement.power;
+        const losses=power && heat && heat.startS===measurement.startS && heat.endS===measurement.endS
+         ? heat.powers.filter(p=>power.ports.lossVectors?.includes(p.vector)) : [];        return {
           ...measurement,
           key,
+          ...(power && losses.length>0 ? {power:{...power,losses,residualW:power.netW-losses.reduce((sum,p)=>sum+p.powerW,0)}}:{}),
           rawSha256: accepted.rawDigest,
           solverVersion: saved.manifest.solverVersion,
         };

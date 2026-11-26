@@ -131,7 +131,7 @@ export function createSpectrum(config, start, end) {
       // Bin-amplitude THD is eligible only for an explicitly identified coherent fundamental.
       const coherent = config.fundamentalHz !== null && Math.abs(f / df - k0) < 1e-7 && k0 >= 4;
       const thd =
-        coherent && harmonics.length >= 2 && amp[k0] > 0
+        coherent && harmonics.length >= 2 && amp[k0] > 64 * Number.EPSILON * Math.max(...amp)
           ? Math.hypot(
               ...harmonics.slice(1).map((h) => h.amplitude * (h.bin === n / 2 ? Math.SQRT2 : 1)),
             ) / amp[k0]

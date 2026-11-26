@@ -1,3 +1,4 @@
+import { createPortMeasurement } from './spice-port-power.mjs';
 import { createSpectrum } from './spice-spectrum.mjs';
 import { createResponseMeasurement } from './spice-response.mjs';
 import { readNativeSpiceRows } from './spice-raw.mjs';
@@ -5,7 +6,7 @@ import { readNativeSpiceRows } from './spice-raw.mjs';
 /** Host-only. The caller supplies the accepted run's host-resolved raw file.
  * @param {string} file
  * @param {import('../domain/spice').SpiceDeck} deck
- * @param {{vector: string, startS: number|null, endS: number|null, spectrum?: {count:number,window:string,fundamentalHz:number|null}, response?: {initial:number,target:number,tolerance:number}}} request
+ * @param {{vector: string, startS: number|null, endS: number|null, ports?:{input:import('../domain/measurement').PowerPort,output:import('../domain/measurement').PowerPort}, spectrum?: {count:number,window:string,fundamentalHz:number|null}, response?: {initial:number,target:number,tolerance:number}}} request
  * @param {AbortSignal} [signal]
  * @param {string} [expectedSha256]
  * @returns {Promise<import('../domain/measurement').NativeIntervalMeasurement>}
@@ -31,6 +32,8 @@ export async function measureNativeInterval(file, deck, request, signal, expecte
       ? null
       : createSpectrum(request.spectrum, request.startS, request.endS);
   const response = request.response ? createResponseMeasurement(request.response) : null;
+  const power = request.ports === undefined ? null : createPortMeasurement(request.ports, deck);
+  let previousRow;
   let previousTime, previousValue, origin;
   let meanOffset = 0,
     variance = 0,
@@ -54,6 +57,7 @@ export async function measureNativeInterval(file, deck, request, signal, expecte
           previousValue - origin + slopeDelta * ((t - previousTime) / (time - previousTime));
         const a = interpolate(left),
           b = interpolate(right);
+        power?.segment(previousRow, row, left, right);
         spectral?.segment(left, right, a, b, time - previousTime);
         response?.segment(left, right, origin + a, origin + b);
         const weight = (right - left) / (right - startS);
@@ -65,6 +69,7 @@ export async function measureNativeInterval(file, deck, request, signal, expecte
         maximum = Math.max(maximum, a, b);
         coveredEnd = right;
       }
+      if (power) previousRow = row;
       previousTime = time;
       previousValue = value;
     },
@@ -100,6 +105,7 @@ export async function measureNativeInterval(file, deck, request, signal, expecte
         : acRms / Math.abs(mean),
     method: 'native-piecewise-linear-v1',
     ...metrics,
+    ...(power ? { power: power.finish(endS - startS) } : {}),
     ...(spectral ? { spectrum: await spectral.finish(origin, signal) } : {}),
     ...(response
       ? {

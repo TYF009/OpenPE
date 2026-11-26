@@ -1,3 +1,4 @@
+export type PowerPort = { voltage: string; current: string; sign: 1 | -1 };
 export type NativeIntervalMeasurement = {
   vector: string;
   unit: 'V' | 'A';
@@ -13,6 +14,19 @@ export type NativeIntervalMeasurement = {
   peakToPeak: number;
   integral: number;
   rippleRatio: number | null;
+  power?: {
+    ports: { input: PowerPort; output: PowerPort };
+    inputW: number;
+    outputW: number;
+    inputJ: number;
+    outputJ: number;
+    inputEndW: number;
+    outputEndW: number;
+    efficiency: number | null;
+    netW: number;
+    losses?: { vector: string; powerW: number }[];
+    residualW?: number;
+  };
   spectrum?: {
     amplitude: number[];
     psd: number[];

@@ -5718,7 +5718,8 @@ var manifest_default = {
       "simulation.probes",
       "simulation.run",
       "simulation.cancel",
-      "simulation.presentation"
+      "simulation.presentation",
+      "simulation.measure"
     ]
   },
   projectDirectory: "spice-simulation"

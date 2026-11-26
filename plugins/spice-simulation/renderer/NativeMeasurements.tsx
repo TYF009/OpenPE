@@ -1,17 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { NativeIntervalMeasurement } from '../domain/measurement';
+import CopyButton from '../../../components/CopyButton';
 import SpectralPlot from './SpectralPlot';
-import { api } from '@/lib/bridge';
-import type { TransientConfig } from '../domain/spice';
-
-export type MeasurementContext = {
-  receipt: string;
-  source: string;
-  fileId: string;
-  config: TransientConfig;
-};
+import { queryNativeEvidence, type MeasurementContext } from './native-analysis';
+export type { MeasurementContext } from './native-analysis';
 type Evidence = NativeIntervalMeasurement & {
+  provenance: { analysis: object };
   rawSha256: string;
   solverVersion: string;
 };
@@ -23,14 +18,24 @@ export default function NativeMeasurements({
   end,
   cursors,
   viewport,
+  traces,
+  lossVectors,
 }: {
   context?: MeasurementContext;
   vectors: string[];
+  lossVectors?: string[];
+  traces?: { vector: string; unit: string }[];
   start: number;
   end: number;
   cursors: [number | null, number | null];
   viewport?: { min: number; max: number };
 }) {
+  const [internalLosses, setInternalLosses] = useState<string[]>([]);
+  const [powerEnabled, setPowerEnabled] = useState(false);
+  const [ports, setPorts] = useState({
+    input: { voltage: '', current: '', sign: 1 },
+    output: { voltage: '', current: '', sign: 1 },
+  });
   const [spectral, setSpectral] = useState(false),
     [windowName, setWindowName] = useState('Hann'),
     [count, setCount] = useState(1024),
@@ -87,18 +92,23 @@ export default function NativeMeasurements({
     try {
       const rows: Evidence[] = [];
       for (const vector of vectors) {
-        const response = await api('simulation/measure', {
-          method: 'POST',
-          signal: control.signal,
-          body: JSON.stringify({
-            fileId: context.fileId,
-            source: context.source,
-            config: context.config,
-            measurementReceipt: context.receipt,
-            request: {
+        rows.push(
+          await queryNativeEvidence(
+            context,
+            {
               vector,
               startS: full && !spectral ? null : startS,
               endS: full && !spectral ? null : endS,
+              ...(powerEnabled
+                ? {
+                    ports: {
+                      ...ports,
+                      lossVectors: internalLosses.filter(
+                        (v) => v !== ports.input.current && v !== ports.output.current,
+                      ),
+                    },
+                  }
+                : {}),
               ...(spectral
                 ? {
                     spectrum: {
@@ -110,9 +120,9 @@ export default function NativeMeasurements({
                 : {}),
               ...(responseEnabled ? { response: { initial, target, tolerance } } : {}),
             },
-          }),
-        });
-        rows.push(await response.json());
+            control.signal,
+          ),
+        );
         control.signal.throwIfAborted();
       }
       setResults(rows);
@@ -253,6 +263,87 @@ export default function NativeMeasurements({
                   </label>
                 </div>
               )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={powerEnabled}
+                  onChange={(e) => {
+                    reset();
+                    setPowerEnabled(e.target.checked);
+                  }}
+                />
+                Power ports
+              </label>
+              {powerEnabled &&
+                (['input', 'output'] as const).map((side) => (
+                  <fieldset key={side}>
+                    <legend>
+                      {side === 'input' ? 'Input · into converter' : 'Output · into load'}
+                    </legend>
+                    {(['voltage', 'current'] as const).map((field) => (
+                      <label key={field}>
+                        {field === 'voltage' ? 'Ground-referenced V' : 'Branch current'}
+                        <select
+                          value={ports[side][field]}
+                          onChange={(e) => {
+                            reset();
+                            setPorts({
+                              ...ports,
+                              [side]: { ...ports[side], [field]: e.target.value },
+                            });
+                          }}
+                        >
+                          <option value="">Select trace</option>
+                          {traces
+                            ?.filter((t) => t.unit === (field === 'voltage' ? 'V' : 'A'))
+                            .map((t) => (
+                              <option key={t.vector}>{t.vector}</option>
+                            ))}
+                        </select>
+                      </label>
+                    ))}
+                    <label>
+                      Current direction
+                      <select
+                        value={ports[side].sign}
+                        onChange={(e) => {
+                          reset();
+                          setPorts({
+                            ...ports,
+                            [side]: { ...ports[side], sign: Number(e.target.value) },
+                          });
+                        }}
+                      >
+                        <option value={1}>As recorded</option>
+                        <option value={-1}>Reversed</option>
+                      </select>
+                    </label>
+                  </fieldset>
+                ))}{' '}
+              {powerEnabled && !!lossVectors?.length && (
+                <details>
+                  <summary>Internal modeled losses</summary>
+                  {lossVectors
+                    .filter((v) => v !== ports.input.current && v !== ports.output.current)
+                    .map((v) => (
+                      <label key={v}>
+                        <input
+                          type="checkbox"
+                          checked={internalLosses.includes(v)}
+                          onChange={(e) => {
+                            reset();
+                            setInternalLosses(
+                              e.target.checked
+                                ? [...internalLosses, v]
+                                : internalLosses.filter((id) => id !== v),
+                            );
+                          }}
+                        />
+                        {v}
+                      </label>
+                    ))}
+                </details>
+              )}{' '}
               <details>
                 <summary>Response thresholds</summary>
                 {['Initial level', 'Target level', 'Absolute settling tolerance'].map((name, i) => (
@@ -285,6 +376,114 @@ export default function NativeMeasurements({
                 </button>
               )}
               <div role="status">{busy ? 'Reading native samples…' : message}</div>
+              {results.length > 0 && (
+                <details>
+                  <summary>Engineering evidence</summary>
+                  <p>
+                    {results.length} verified result(s) · {results[0].solverVersion}
+                  </p>
+                  {context &&
+                    window.openpe?.exportEvidence &&
+                    (['json', 'html'] as const).map((format) => (
+                      <button
+                        type="button"
+                        key={format}
+                        onClick={async () => {
+                          try {
+                            const saved = await window.openpe!.exportEvidence({
+                              context,
+                              requests: results.map((r) => r.provenance.analysis),
+                              format,
+                            });
+                            setMessage(saved ? 'Exported ' + saved.name : 'Export cancelled.');
+                          } catch (e) {
+                            setMessage(e instanceof Error ? e.message : 'Evidence export failed.');
+                          }
+                        }}
+                      >
+                        Export {format.toUpperCase()}
+                      </button>
+                    ))}{' '}
+                  <CopyButton
+                    label="Copy structured evidence JSON"
+                    text={JSON.stringify(
+                      { format: 'openpe-analysis-evidence-v1', results },
+                      null,
+                      2,
+                    )}
+                  />
+                  <CopyButton
+                    label="Copy engineering review report"
+                    text={results
+                      .map((r) =>
+                        [
+                          'OpenPE waveform analysis',
+                          r.vector + ' · ' + r.solverVersion,
+                          'Interval ' +
+                            r.startS +
+                            '–' +
+                            r.endS +
+                            ' s; ' +
+                            r.sampleCount +
+                            ' native rows',
+                          'Mean ' +
+                            r.mean +
+                            ' ' +
+                            r.unit +
+                            '; RMS ' +
+                            r.rms +
+                            ' ' +
+                            r.unit +
+                            '; AC RMS ' +
+                            r.acRms +
+                            ' ' +
+                            r.unit,
+                          'Native SHA-256 ' + r.rawSha256,
+                          JSON.stringify(r, null, 2),
+                        ].join('\n'),
+                      )
+                      .join('\n\n')}
+                  />
+                </details>
+              )}{' '}
+              {results[0]?.power && (
+                <section aria-label="Power balance">
+                  <strong>Power balance</strong>
+                  <table>
+                    <tbody>
+                      {Object.entries({
+                        'Input mean (W)': results[0].power.inputW,
+                        'Output mean (W)': results[0].power.outputW,
+                        'Input energy (J)': results[0].power.inputJ,
+                        'Output energy (J)': results[0].power.outputJ,
+                        'Input at interval end (W)': results[0].power.inputEndW,
+                        'Output at interval end (W)': results[0].power.outputEndW,
+                        'Forward efficiency (%)':
+                          results[0].power.efficiency === null
+                            ? null
+                            : 100 * results[0].power.efficiency,
+                        'Net port flow (W)': results[0].power.netW,
+                        'Residual after modeled losses (W)': results[0].power.residualW,
+                      }).map(([name, v]) => (
+                        <tr key={name}>
+                          <th>{name}</th>
+                          <td>{v == null ? 'Unavailable' : Number(v.toPrecision(7))}</td>
+                        </tr>
+                      ))}
+                      {results[0].power.losses?.map((p) => (
+                        <tr key={p.vector}>
+                          <th>{p.vector} loss (W)</th>
+                          <td>{Number(p.powerW.toPrecision(7))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p>
+                    Net flow includes stored energy and unmodeled paths. Loss breakdown requires the
+                    exact saved dissipation interval.
+                  </p>
+                </section>
+              )}{' '}
               {results.map(
                 (r) =>
                   r.spectrum && (

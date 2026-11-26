@@ -1796,3 +1796,5 @@ owns NextPCB asset matching and limits. [JLCPCB](LIBRARIES.md#jlcpcb-online-cata
 owns EasyEDA package conversion and attribution.
 
 The read-only POST route `/api/simulation/measure` accepts the saved project grant ID, source, transient settings, accepted measurement receipt and one vector with interval endpoints in seconds. It reuses completed-run preparation and rechecks plugin availability and cancellation. Output includes native measurement units, method, raw SHA-256, simulation key and solver version. Session receipts are available on eligible transient completions and result lookups. See [Simulation](SIMULATION.md#native-interval-measurements).
+
+The read-only plugin query `simulation.measure` uses the selected granted project, verified session receipt, source and transient configuration. Agents specify a vector and interval in seconds, with optional response thresholds, spectrum settings and oriented power ports. The human and Agent paths share the authenticated native analysis service. The Agent response carries bounded spectral summaries and provenance. Dense bins and spectrogram frames stay in the instrument.

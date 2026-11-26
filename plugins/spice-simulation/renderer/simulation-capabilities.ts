@@ -32,6 +32,8 @@ export type SimulationPresentationInput = {
 export type SimulationCapabilityAdapter = {
   available: () => boolean | string;
   canRun: () => boolean | string;
+  measure?: (input: object, signal: AbortSignal) => Promise<unknown>;
+  canMeasure?: () => boolean | string;
   read: () => unknown;
   configure: (input: SimulationConfigurationInput, signal: AbortSignal) => Promise<unknown>;
   probes: (input: SimulationProbesInput, signal: AbortSignal) => Promise<unknown>;
@@ -176,6 +178,65 @@ export function registerSimulationCapabilities(
       handler: () => adapter.cancel(),
     }),
   ];
+  if (adapter.measure) {
+    const vector = { type: 'string', minLength: 1, maxLength: 256 };
+    const number = { type: 'number' };
+    const port = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['voltage', 'current', 'sign'],
+      properties: { voltage: vector, current: vector, sign: { type: 'number', enum: [1, -1] } },
+    };
+    disposers.push(
+      scope.register<object>({
+        owner: 'plugin',
+        ...shared,
+        id: 'simulation.measure',
+        kind: 'query',
+        description:
+          'Measure an accepted native waveform. Give vector and interval in seconds. Optional spectral settings return peak frequencies, harmonics, THD and sampling metadata. Explicit voltage/current ports return signed power, energy and forward efficiency. Response thresholds use trace units.',
+        available: () =>
+          adapter.available() === true ? (adapter.canMeasure?.() ?? true) : adapter.available(),
+        inputSchema: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['vector', 'startS', 'endS'],
+          properties: {
+            vector,
+            startS: number,
+            endS: number,
+            response: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['initial', 'target', 'tolerance'],
+              properties: {
+                initial: number,
+                target: number,
+                tolerance: { type: 'number', exclusiveMinimum: 0 },
+              },
+            },
+            spectrum: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['count', 'window'],
+              properties: {
+                count: { type: 'integer', enum: [256, 512, 1024, 2048, 4096] },
+                window: { type: 'string', enum: ['Rectangular', 'Hann', 'Hamming', 'Blackman'] },
+                fundamentalHz: { type: 'number', exclusiveMinimum: 0 },
+              },
+            },
+            ports: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['input', 'output'],
+              properties: { input: port, output: port, lossVectors:{type:"array",maxItems:32,items:vector} },
+            },
+          },
+        },
+        handler: (input, { signal }) => adapter.measure!(input, signal),
+      }),
+    );
+  }
   host.emit('simulation.ready', { plugin: shared.plugin });
   return () => {
     scope.dispose();

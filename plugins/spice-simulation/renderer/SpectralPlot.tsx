@@ -13,7 +13,7 @@ export default function SpectralPlot({
   start: number;
 }) {
   const [log, setLog] = useState(false),
-    [density, setDensity] = useState(false);
+    [quantity, setQuantity] = useState('Peak amplitude');
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = canvas.current,
@@ -42,7 +42,14 @@ export default function SpectralPlot({
     );
     ctx.putImageData(image, 0, 0);
   }, [s]);
-  const data = density ? s.psd : s.amplitude,
+  const axisUnit =
+    quantity === 'PSD' ? unit + '²/Hz' : quantity === 'Bin mean square' ? unit + '²' : unit;
+  const data =
+      quantity === 'PSD'
+        ? s.psd
+        : quantity === 'Bin mean square'
+          ? s.psd.map((v) => v * s.dfHz)
+          : s.amplitude,
     max = Math.max(...data) || 1,
     last = data.length - 1;
   const x = (k: number) =>
@@ -54,7 +61,7 @@ export default function SpectralPlot({
   return (
     <section className="simulation-spectrum" aria-label="Spectral results">
       <strong>
-        {density ? 'One-sided PSD' : 'One-sided peak amplitude'} · {density ? unit + '²/Hz' : unit}
+        {quantity} · {axisUnit}
       </strong>
       <div>
         <label>
@@ -62,8 +69,12 @@ export default function SpectralPlot({
           frequency
         </label>
         <label>
-          <input type="checkbox" checked={density} onChange={(e) => setDensity(e.target.checked)} />{' '}
-          PSD
+          Quantity
+          <select value={quantity} onChange={(e) => setQuantity(e.target.value)}>
+            {['Peak amplitude', 'Bin mean square', 'PSD'].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
         </label>
       </div>
       <svg
@@ -72,6 +83,24 @@ export default function SpectralPlot({
         role="img"
         aria-label="One-sided spectrum"
       >
+        {[0, 1, 2, 3, 4].map((tick) => (
+          <g key={tick} stroke="var(--line-soft)">
+            <line
+              x1={tick * 250}
+              x2={tick * 250}
+              y1="0"
+              y2="100"
+              vectorEffect="non-scaling-stroke"
+            />
+            <line
+              y1={tick * 25}
+              y2={tick * 25}
+              x1="0"
+              x2="1000"
+              vectorEffect="non-scaling-stroke"
+            />
+          </g>
+        ))}{' '}
         <polyline
           fill="none"
           stroke="var(--accent)"
@@ -92,9 +121,13 @@ export default function SpectralPlot({
           </circle>
         ))}
       </svg>
+      <div className="simulation-frequency-ticks">
+        {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+          <span key={t}>{fmt((log ? last ** t : last * t) * s.dfHz)}</span>
+        ))}
+      </div>{' '}
       <div>
-        {fmt(log ? s.dfHz : 0)}–{fmt(s.rateHz / 2)} Hz · vertical 0–{fmt(max)}{' '}
-        {density ? unit + '²/Hz' : unit}
+        {fmt(log ? s.dfHz : 0)}–{fmt(s.rateHz / 2)} Hz · vertical 0–{fmt(max)} {axisUnit}
       </div>
       <p>
         {s.window} · {s.count} samples · Δf {fmt(s.dfHz)} Hz · ENBW {fmt(s.enbwHz)} Hz · coherent
