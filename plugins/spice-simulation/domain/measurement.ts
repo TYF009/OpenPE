@@ -13,6 +13,30 @@ export type NativeIntervalMeasurement = {
   peakToPeak: number;
   integral: number;
   rippleRatio: number | null;
+  spectrum?: {
+    amplitude: number[];
+    psd: number[];
+    coherentGain: number;
+    enbwHz: number;
+    window: string;
+    count: number;
+    rateHz: number;
+    dfHz: number;
+    dc: number;
+    maxGapS: number;
+    minGapS: number;
+    nativeSegments: number;
+    usableHz: number;
+    fundamentalHz: number | null;
+    estimated: boolean;
+    peaks: number[];
+    harmonics: { order: number; bin: number; hz: number; amplitude: number }[];
+    thd: number | null;
+    frames: number[][];
+    frameSize: number;
+    hop: number;
+    method: string;
+  };
   response?: {
     periodS: number | null;
     frequencyHz: number | null;

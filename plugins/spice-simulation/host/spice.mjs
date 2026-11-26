@@ -483,7 +483,7 @@ export function registerSpice(
           !/^[a-f0-9]{64}$/.test(measurementReceipt) ||
           !request ||
           Object.keys(request).some(
-            (name) => !['endS', 'startS', 'vector', 'response'].includes(name),
+            (name) => !['endS', 'startS', 'vector', 'response', 'spectrum'].includes(name),
           ) ||
           (request.response !== undefined &&
             (!request.response ||

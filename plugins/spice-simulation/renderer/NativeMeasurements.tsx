@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { NativeIntervalMeasurement } from '../domain/measurement';
+import SpectralPlot from './SpectralPlot';
 import { api } from '@/lib/bridge';
 import type { TransientConfig } from '../domain/spice';
 
@@ -21,13 +22,19 @@ export default function NativeMeasurements({
   start,
   end,
   cursors,
+  viewport,
 }: {
   context?: MeasurementContext;
   vectors: string[];
   start: number;
   end: number;
   cursors: [number | null, number | null];
+  viewport?: { min: number; max: number };
 }) {
+  const [spectral, setSpectral] = useState(false),
+    [windowName, setWindowName] = useState('Hann'),
+    [count, setCount] = useState(1024),
+    [fundamental, setFundamental] = useState('');
   const [open, setOpen] = useState(false);
   const [levels, setLevels] = useState(['', '', '']);
   const [full, setFull] = useState(true);
@@ -90,8 +97,17 @@ export default function NativeMeasurements({
             measurementReceipt: context.receipt,
             request: {
               vector,
-              startS: full ? null : startS,
-              endS: full ? null : endS,
+              startS: full && !spectral ? null : startS,
+              endS: full && !spectral ? null : endS,
+              ...(spectral
+                ? {
+                    spectrum: {
+                      window: windowName,
+                      count,
+                      fundamentalHz: fundamental.trim() ? Number(fundamental) : null,
+                    },
+                  }
+                : {}),
               ...(responseEnabled ? { response: { initial, target, tolerance } } : {}),
             },
           }),
@@ -169,6 +185,74 @@ export default function NativeMeasurements({
               >
                 Use cursors
               </button>
+              {viewport && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    reset();
+                    setFull(false);
+                    setBounds([String(viewport.min), String(viewport.max)]);
+                  }}
+                >
+                  Use viewport
+                </button>
+              )}{' '}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={spectral}
+                  onChange={(e) => {
+                    reset();
+                    setSpectral(e.target.checked);
+                  }}
+                />
+                Spectral Lab
+              </label>
+              {spectral && (
+                <div>
+                  <label>
+                    Window
+                    <select
+                      value={windowName}
+                      onChange={(e) => {
+                        reset();
+                        setWindowName(e.target.value);
+                      }}
+                    >
+                      {['Rectangular', 'Hann', 'Hamming', 'Blackman'].map((w) => (
+                        <option key={w}>{w}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    FFT samples
+                    <select
+                      value={count}
+                      onChange={(e) => {
+                        reset();
+                        setCount(Number(e.target.value));
+                      }}
+                    >
+                      {[256, 512, 1024, 2048, 4096].map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Fundamental (Hz)
+                    <input
+                      type="number"
+                      placeholder="Estimate"
+                      min="0"
+                      value={fundamental}
+                      onChange={(e) => {
+                        reset();
+                        setFundamental(e.target.value);
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
               <details>
                 <summary>Response thresholds</summary>
                 {['Initial level', 'Target level', 'Absolute settling tolerance'].map((name, i) => (
@@ -201,6 +285,12 @@ export default function NativeMeasurements({
                 </button>
               )}
               <div role="status">{busy ? 'Reading native samples…' : message}</div>
+              {results.map(
+                (r) =>
+                  r.spectrum && (
+                    <SpectralPlot key={r.vector} s={r.spectrum} unit={r.unit} start={r.startS} />
+                  ),
+              )}
               {results.map((r) => (
                 <table key={r.vector}>
                   <caption>

@@ -1,10 +1,11 @@
+import { createSpectrum } from './spice-spectrum.mjs';
 import { createResponseMeasurement } from './spice-response.mjs';
 import { readNativeSpiceRows } from './spice-raw.mjs';
 
 /** Host-only. The caller supplies the accepted run's host-resolved raw file.
  * @param {string} file
  * @param {import('../domain/spice').SpiceDeck} deck
- * @param {{vector: string, startS: number|null, endS: number|null, response?: {initial:number,target:number,tolerance:number}}} request
+ * @param {{vector: string, startS: number|null, endS: number|null, spectrum?: {count:number,window:string,fundamentalHz:number|null}, response?: {initial:number,target:number,tolerance:number}}} request
  * @param {AbortSignal} [signal]
  * @param {string} [expectedSha256]
  * @returns {Promise<import('../domain/measurement').NativeIntervalMeasurement>}
@@ -25,6 +26,10 @@ export async function measureNativeInterval(file, deck, request, signal, expecte
       endS > deck.stop)
   )
     throw new Error('Invalid measurement interval.');
+  const spectral =
+    request.spectrum === undefined
+      ? null
+      : createSpectrum(request.spectrum, request.startS, request.endS);
   const response = request.response ? createResponseMeasurement(request.response) : null;
   let previousTime, previousValue, origin;
   let meanOffset = 0,
@@ -49,6 +54,7 @@ export async function measureNativeInterval(file, deck, request, signal, expecte
           previousValue - origin + slopeDelta * ((t - previousTime) / (time - previousTime));
         const a = interpolate(left),
           b = interpolate(right);
+        spectral?.segment(left, right, a, b, time - previousTime);
         response?.segment(left, right, origin + a, origin + b);
         const weight = (right - left) / (right - startS);
         const delta = (a + b) / 2 - meanOffset;
@@ -94,6 +100,7 @@ export async function measureNativeInterval(file, deck, request, signal, expecte
         : acRms / Math.abs(mean),
     method: 'native-piecewise-linear-v1',
     ...metrics,
+    ...(spectral ? { spectrum: await spectral.finish(origin, signal) } : {}),
     ...(response
       ? {
           response: {

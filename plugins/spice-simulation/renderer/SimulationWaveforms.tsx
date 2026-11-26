@@ -24,6 +24,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import WaveformOverview from './WaveformOverview';
 import NativeMeasurements, { type MeasurementContext } from './NativeMeasurements';
 import Select from '../../../components/Select';
 import WaveformLayoutPicker from '../../../components/WaveformLayoutPicker';
@@ -1089,6 +1090,11 @@ export default function SimulationWaveforms({
             vectors={selected}
             start={result.time[0]}
             end={duration ?? result.time[result.time.length - 1]}
+            viewport={
+              traces[0]
+                ? axisFor(result, histories[traces[0].vector]?.present ?? initialWaveformView())
+                : undefined
+            }
             cursors={measurementCursors}
           />
         )}
@@ -1160,6 +1166,27 @@ export default function SimulationWaveforms({
       )}
       {result && (
         <>
+          {result && !running && traces[0] && (
+            <WaveformOverview
+              result={result}
+              vector={traces[0].vector}
+              axis={axisFor(result, histories[traces[0].vector]?.present ?? initialWaveformView())}
+              cursors={cursorsFor(traces[0].vector).map((t, i) =>
+                visibleCursors[i] ? (t ?? result.time.at(-1)!) : null,
+              )}
+              onInterval={(axis) => {
+                if (!validWaveformTime(result.time, axis)) return;
+                setHistories((current) => {
+                  const next = { ...current };
+                  for (const trace of traces) {
+                    const h = current[trace.vector] ?? initialWaveformHistory();
+                    next[trace.vector] = changeWaveformView(h, { ...h.present, time: axis });
+                  }
+                  return next;
+                });
+              }}
+            />
+          )}
           <div
             className="simulation-plots"
             ref={plots}
