@@ -1,3 +1,4 @@
+import { si } from './ScopeDisplay';
 import { useEffect, useRef, useState } from 'react';
 type Param = { ref: string; libId: string; value: string };
 type Axis = {
@@ -90,14 +91,15 @@ function Curves({
 }
 export default function NativeStudy({
   fileId,
+  mode,
   traces,
 }: {
   fileId: string;
+  mode: string;
   traces: { vector: string; unit: string }[];
 }) {
   const [params, setParams] = useState<Param[]>([]),
     [axes, setAxes] = useState<Axis[]>([newAxis()]),
-    [mode, setMode] = useState('grid'),
     [vector, setVector] = useState(traces[0]?.vector ?? ''),
     [minimum, setMinimum] = useState('0'),
     [seed, setSeed] = useState('209'),
@@ -136,9 +138,21 @@ export default function NativeStudy({
     const api = window.openpe;
     if (!api || busy) return;
     const number = (s: string) => {
-      if (!s.trim() || !Number.isFinite(Number(s)))
-        throw Error('Enter a finite number in each active field.');
-      return Number(s);
+      const match = s.trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)([pnuµmkMG]?)$/i);
+      const scale: Record<string, number> = {
+        p: 1e-12,
+        n: 1e-9,
+        u: 1e-6,
+        µ: 1e-6,
+        m: 1e-3,
+        k: 1e3,
+        M: 1e6,
+        G: 1e9,
+        '': 1,
+      };
+      const value = match ? Number(match[1]) * scale[match[2]] : NaN;
+      if (!Number.isFinite(value)) throw Error('Enter a finite number in each active field.');
+      return value;
     };
     let timer: ReturnType<typeof setInterval> | undefined;
     try {
@@ -197,144 +211,281 @@ export default function NativeStudy({
   const bins = Array(8).fill(0);
   for (const v of means) bins[Math.min(7, Math.floor((8 * (v - lo)) / (hi - lo || 1)))]++;
   return (
-    <details>
-      <summary>Design Explorer and Reliability Lab</summary>
-      <fieldset
-        disabled={busy}
-        onChange={() => {
-          setReport(null);
-          setProgress(null);
-          setMessage('');
-        }}
-      >
-        <label>
-          Study type
-          <select value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="grid">Design Explorer · parameter sweep</option>
-            <option value="uniform">Reliability Lab · independent uniform tolerances</option>
-          </select>
-        </label>
-        {axes.map((a, i) => (
-          <fieldset key={i}>
-            <legend>Parameter {i + 1}</legend>
-            <label>
-              Component
-              <select value={a.ref} onChange={(e) => update(i, { ref: e.target.value })}>
-                <option value="">Select component</option>
-                {params.map((p) => (
-                  <option key={p.ref} value={p.ref}>
-                    {p.ref} · {p.value}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {mode === 'uniform' ? (
-              <label>
-                Tolerance (± %)
-                <input
-                  value={a.tolerance}
-                  onChange={(e) => update(i, { tolerance: e.target.value })}
-                />
-              </label>
-            ) : (
-              <>
-                <label>
-                  Values
-                  <select
-                    value={a.kind}
-                    onChange={(e) => update(i, { kind: e.target.value as Axis['kind'] })}
-                  >
-                    <option value="list">Discrete list</option>
-                    <option value="range">Linear range</option>
-                  </select>
-                </label>
-                {a.kind === 'list' ? (
-                  <label>
-                    Comma-separated SI values
-                    <input
-                      value={a.values}
-                      onChange={(e) => update(i, { values: e.target.value })}
-                    />
-                  </label>
-                ) : (
-                  (['min', 'max', 'steps'] as const).map((k) => (
-                    <label key={k}>
-                      {k}
-                      <input value={a[k]} onChange={(e) => update(i, { [k]: e.target.value })} />
-                    </label>
-                  ))
-                )}
-              </>
-            )}
-          </fieldset>
-        ))}
-        <button
-          type="button"
-          onClick={() => {
-            setAxes(axes.length === 1 ? [...axes, newAxis()] : axes.slice(0, 1));
+    <div className="inst-layout">
+      <aside>
+        <h3>Study configuration</h3>
+
+        <fieldset
+          disabled={busy}
+          onChange={() => {
             setReport(null);
+            setProgress(null);
+            setMessage('');
           }}
         >
-          {axes.length === 1 ? 'Add second parameter' : 'Remove second parameter'}
-        </button>
-        {mode === 'uniform' && (
+          {axes.map((a, i) => (
+            <fieldset key={i}>
+              <legend>Parameter {i + 1}</legend>
+              <label>
+                Component
+                <select value={a.ref} onChange={(e) => update(i, { ref: e.target.value })}>
+                  <option value="">Select component</option>
+                  {params.map((p) => (
+                    <option key={p.ref} value={p.ref}>
+                      {p.ref} · {p.value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {mode === 'uniform' ? (
+                <label>
+                  Tolerance (± %)
+                  <input
+                    value={a.tolerance}
+                    onChange={(e) => update(i, { tolerance: e.target.value })}
+                  />
+                </label>
+              ) : (
+                <>
+                  <label>
+                    Values
+                    <select
+                      value={a.kind}
+                      onChange={(e) => update(i, { kind: e.target.value as Axis['kind'] })}
+                    >
+                      <option value="list">Discrete list</option>
+                      <option value="range">Linear range</option>
+                    </select>
+                  </label>
+                  {a.kind === 'list' ? (
+                    <label>
+                      Values (SI, e.g. 18µ, 26µ)
+                      <input
+                        value={a.values}
+                        onChange={(e) => update(i, { values: e.target.value })}
+                      />
+                    </label>
+                  ) : (
+                    (['min', 'max', 'steps'] as const).map((k) => (
+                      <label key={k}>
+                        {k}
+                        <input value={a[k]} onChange={(e) => update(i, { [k]: e.target.value })} />
+                      </label>
+                    ))
+                  )}
+                </>
+              )}
+            </fieldset>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setAxes(axes.length === 1 ? [...axes, newAxis()] : axes.slice(0, 1));
+              setReport(null);
+            }}
+          >
+            {axes.length === 1 ? 'Add second parameter' : 'Remove second parameter'}
+          </button>
+          {mode === 'uniform' && (
+            <>
+              <label>
+                Random seed
+                <input value={seed} onChange={(e) => setSeed(e.target.value)} />
+              </label>
+              <label>
+                Sample count
+                <input value={count} onChange={(e) => setCount(e.target.value)} />
+              </label>
+            </>
+          )}
+          <label>
+            Measurement signal
+            <select value={vector} onChange={(e) => setVector(e.target.value)}>
+              {traces.map((t) => (
+                <option key={t.vector}>{t.vector}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Minimum mean ({unit})
+            <input value={minimum} onChange={(e) => setMinimum(e.target.value)} />
+          </label>
+          <p>
+            Saved native circuit · default transient settings · final 20% interval · up to 32 cases.
+            Each case and both reports are saved in a new study directory.
+          </p>
+          <button type="button" disabled={!params.length} onClick={run}>
+            Run and export study
+          </button>
+        </fieldset>
+        {!params.length && <p>Studies require a saved, supported ideal switching circuit.</p>}
+        {busy && (
+          <button
+            type="button"
+            onClick={() =>
+              void window.openpe
+                ?.waveformStudy({ fileId, action: 'cancel' })
+                .catch((e) => setMessage(e.message))
+            }
+          >
+            Cancel study
+          </button>
+        )}
+        <p role="status">
+          {busy && progress
+            ? progress.finished + ' / ' + progress.total + ' · ' + progress.status
+            : message}
+        </p>
+        {busy &&
+          progress?.rows?.map((r, i) => (
+            <div key={i}>
+              {i + 1} · {r.point.map(fmt).join(', ')} · {r.status}
+            </div>
+          ))}
+      </aside>
+      <main>
+        <h2>{mode === 'grid' ? 'Parameter study' : 'Tolerance distribution'}</h2>
+        {!report && <p>Run the configured study to compare case measurements.</p>}{' '}
+        {report && (
           <>
-            <label>
-              Random seed
-              <input value={seed} onChange={(e) => setSeed(e.target.value)} />
-            </label>
-            <label>
-              Sample count
-              <input value={count} onChange={(e) => setCount(e.target.value)} />
-            </label>
+            <Curves
+              series={done.map((r) => r.overlay ?? [])}
+              label="Waveform overlays · case order"
+              xUnit="s"
+              yUnit={unit}
+            />
+            {mode === 'grid' && axes.length === 2 && done.length > 0 && (
+              <figure>
+                <figcaption>Interval mean · {unit}</figcaption>
+                <table>
+                  <caption>
+                    {axes[1].ref} rows · {axes[0].ref} columns
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th />
+                      {[...new Set(report.cases.map((p) => p[0]))].map((v) => (
+                        <th key={v}>{si(v, '')}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...new Set(report.cases.map((p) => p[1]))].map((y) => (
+                      <tr key={y}>
+                        <th>{si(y, '')}</th>
+                        {[...new Set(report.cases.map((p) => p[0]))].map((x) => {
+                          const v = done.find((r) => r.point[0] === x && r.point[1] === y)?.evidence
+                            ?.mean;
+                          return (
+                            <td
+                              key={x}
+                              style={{
+                                background:
+                                  v === undefined
+                                    ? 'transparent'
+                                    : 'hsl(201 65% ' +
+                                      (90 - (50 * (v - lo)) / (hi - lo || 1)) +
+                                      '%)',
+                                color: v === undefined ? 'inherit' : 'black',
+                              }}
+                            >
+                              {v === undefined ? '—' : fmt(v)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <small>
+                  Light to dark: {si(lo, unit)} – {si(hi, unit)}
+                </small>
+              </figure>
+            )}
+            {report.spec.mode === 'grid' ? (
+              <Curves
+                series={[...groups.values()].map((g) => g.sort((a, b) => a[0] - b[0]))}
+                label="Interval mean by first parameter"
+                xUnit={axes[0].ref + ' (SI)'}
+                yUnit={unit}
+              />
+            ) : (
+              !!done.length && (
+                <>
+                  <table>
+                    <caption>
+                      Distribution of completed interval means · {done.length} simulations
+                    </caption>
+                    <tbody>
+                      {bins.map((n, i) => (
+                        <tr key={i}>
+                          <td>
+                            {fmt(lo + (i * (hi - lo)) / 8)}–{fmt(lo + ((i + 1) * (hi - lo)) / 8)}{' '}
+                            {unit}
+                          </td>
+                          <td>
+                            <svg
+                              viewBox="0 0 100 10"
+                              width="100"
+                              role="img"
+                              aria-label={n + ' cases'}
+                            >
+                              <rect
+                                width={(100 * n) / Math.max(...bins, 1)}
+                                height="10"
+                                fill="var(--accent)"
+                              />
+                            </svg>{' '}
+                            {n} cases
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p>These sample percentiles describe the selected model.</p>
+                  <p>
+                    {report.percentiles
+                      .map(
+                        (p) =>
+                          'P' +
+                          Math.round(100 * p.p) +
+                          ' ' +
+                          (p.value === null ? 'Unavailable' : fmt(p.value) + ' ' + unit),
+                      )
+                      .join(' · ')}
+                  </p>
+                </>
+              )
+            )}
           </>
         )}
-        <label>
-          Measurement signal
-          <select value={vector} onChange={(e) => setVector(e.target.value)}>
-            {traces.map((t) => (
-              <option key={t.vector}>{t.vector}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Minimum mean ({unit})
-          <input value={minimum} onChange={(e) => setMinimum(e.target.value)} />
-        </label>
-        <p>
-          Saved native circuit · default transient settings · final 20% interval · up to 32 cases.
-          Each case and both reports are saved in a new study directory.
-        </p>
-        <button type="button" disabled={!params.length} onClick={run}>
-          Run and export study
-        </button>
-      </fieldset>
-      {!params.length && <p>Studies require a saved, supported ideal switching circuit.</p>}
-      {busy && (
-        <button
-          type="button"
-          onClick={() =>
-            void window.openpe
-              ?.waveformStudy({ fileId, action: 'cancel' })
-              .catch((e) => setMessage(e.message))
-          }
-        >
-          Cancel study
-        </button>
-      )}
-      <p role="status">
-        {busy && progress
-          ? progress.finished + ' / ' + progress.total + ' · ' + progress.status
-          : message}
-      </p>
-      {busy &&
-        progress?.rows?.map((r, i) => (
-          <div key={i}>
-            {i + 1} · {r.point.map(fmt).join(', ')} · {r.status}
-          </div>
-        ))}
-      {report && (
-        <>
+      </main>
+      <aside>
+        {mode === 'uniform' && done.length > 1 && (
+          <section>
+            <h3>Sample sensitivity</h3>
+            {axes.map((axis, j) => {
+              const x = done.map((r) => r.point[j]),
+                mean = x.reduce((a, b) => a + b, 0) / x.length,
+                ymean = means.reduce((a, b) => a + b, 0) / means.length;
+              const denominator = Math.sqrt(
+                x.reduce((sum, v) => sum + (v - mean) ** 2, 0) *
+                  means.reduce((sum, v) => sum + (v - ymean) ** 2, 0),
+              );
+              const r = denominator
+                ? x.reduce((sum, v, i) => sum + (v - mean) * (means[i] - ymean), 0) / denominator
+                : null;
+              return (
+                <p key={axis.ref}>
+                  {axis.ref} · Pearson r {r === null ? 'Unavailable' : fmt(r)}
+                </p>
+              );
+            })}
+            <small>{done.length} simulated cases. Association is sample-dependent.</small>
+          </section>
+        )}
+        <h3>Case results</h3>
+        {report && (
           <table>
             <caption>Native study results · final interval</caption>
             <thead>
@@ -352,7 +503,20 @@ export default function NativeStudy({
                 return (
                   <tr key={i}>
                     <th>{i + 1}</th>
-                    <td>{p.map(fmt).join(', ')}</td>
+                    <td>
+                      {p
+                        .map((v, j) =>
+                          si(
+                            v,
+                            params.find((p) => p.ref === axes[j].ref)?.libId === 'Device:L'
+                              ? 'H'
+                              : params.find((p) => p.ref === axes[j].ref)?.libId === 'Device:C'
+                                ? 'F'
+                                : 'Ω',
+                          ),
+                        )
+                        .join(', ')}
+                    </td>
                     <td>{r?.evidence && fmt(r.evidence.mean)}</td>
                     <td>{r?.evidence && fmt(r.evidence.peakToPeak)}</td>
                     <td>
@@ -367,52 +531,8 @@ export default function NativeStudy({
               })}
             </tbody>
           </table>
-          <Curves
-            series={done.map((r) => r.overlay ?? [])}
-            label="Waveform overlays · case order"
-            xUnit="s"
-            yUnit={unit}
-          />
-          {report.spec.mode === 'grid' ? (
-            <Curves
-              series={[...groups.values()].map((g) => g.sort((a, b) => a[0] - b[0]))}
-              label="Interval mean by first parameter"
-              xUnit={axes[0].ref + ' (SI)'}
-              yUnit={unit}
-            />
-          ) : (
-            !!done.length && (
-              <>
-                <table>
-                  <caption>Distribution of completed interval means</caption>
-                  <tbody>
-                    {bins.map((n, i) => (
-                      <tr key={i}>
-                        <td>
-                          {fmt(lo + (i * (hi - lo)) / 8)}–{fmt(lo + ((i + 1) * (hi - lo)) / 8)}{' '}
-                          {unit}
-                        </td>
-                        <td>{n} cases</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p>
-                  {report.percentiles
-                    .map(
-                      (p) =>
-                        'P' +
-                        Math.round(100 * p.p) +
-                        ' ' +
-                        (p.value === null ? 'Unavailable' : fmt(p.value) + ' ' + unit),
-                    )
-                    .join(' · ')}
-                </p>
-              </>
-            )
-          )}
-        </>
-      )}
-    </details>
+        )}
+      </aside>
+    </div>
   );
 }

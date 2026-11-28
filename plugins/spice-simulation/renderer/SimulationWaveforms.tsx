@@ -1077,7 +1077,7 @@ export default function SimulationWaveforms({
       <div className="simulation-dock-header">
         <strong>Waveform</strong>
         {visible && result && (
-          <NativeMeasurements
+          <NativeMeasurements time={result.time}
             key={JSON.stringify([
               resultKey,
               measurement?.receipt,

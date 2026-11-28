@@ -157,6 +157,11 @@ export default function SpectralPlot({
         </table>
       </details>
       <strong>Spectrogram · relative PSD</strong>
+      <div className="inst-colour-scale">
+        <span>−80 dB</span>
+        <i />
+        <span>0 dB</span>
+      </div>
       <canvas ref={canvas} aria-label="Time-frequency PSD, relative to maximum, from −80 to 0 dB" />
       <div>
         Frame centres {fmt(start + s.frameSize / (2 * s.rateHz))}–
