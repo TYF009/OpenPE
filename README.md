@@ -1,72 +1,39 @@
 # WaveLab for OpenPE
 
-**Engineering Analysis Workbench for Power Electronics**
+An independent waveform analysis workbench for power electronics. Follow a native Buck converter simulation from switching current to spectral content, port power and a reproducible measurement record.
 
-![WaveLab project banner with an illustrative switching waveform](docs/wavelab/images/banner.png)
+![Installed RC1 Scope plot showing Buck inductor current over 1.600–2.000 ms, framed with an editorial caption](docs/wavelab/assets/hero/buck-scope.webp)
 
-WaveLab extends OpenPE’s native SPICE Waveforms panel into a seven-workspace analysis instrument. Run a Buck converter once, follow a switching interval from the time domain into its spectrum and power balance, then export the measurements with the identity of the solver recording that produced them.
+## Read one switching interval
 
-![Installed Precision Scope showing the Buck transient and zoomed interval](docs/wavelab/images/scope.webp)
+In the verified Windows run, the **1.6–2.0 ms** interval of inductor current had a mean of **1.224 A** and an RMS of **1.456 A**. The 0.4 ms window gives **2.5 kHz** spectral bin spacing. Scope integrates the native recording; the reduced trace serves the display. [Buck case study](docs/wavelab/Buck.md) · [Installed application gallery](docs/wavelab/Gallery.md)
 
-This independent fork builds on OpenPE’s desktop shell, native KiCad projects, simulation compiler and bundled ngspice. WaveLab adds interval measurements, spectral and port-power analysis, parameter studies and evidence export. The upstream team maintains OpenPE independently. [Upstream project](https://github.com/Open-Power-Electronics/OpenPE)
+| Engineering question | Where to look |
+| --- | --- |
+| How does the current change within the interval? | **Scope** shows the transient and interval statistics. **Spectrum** resolves harmonics. |
+| Why can output power briefly exceed input power? | **Power** reports signed port energy and selected losses. The Buck case study reconciles stored-energy change. |
+| Which component values move the output? | **Explore** compares isolated parameter cases. **Reliability** summarizes seeded tolerance samples. |
 
-## Run from source
+The **Control** workspace provides an unloaded first-order RC reference. **Evidence** exports the accepted measurement and raw-file digest as JSON or HTML.
 
-Clone the fork and select the showcase branch for this guide and demonstration project. The feat/wavelab branch contains the equivalent complete implementation without the presentation overlay.
+## Compare six Buck designs
+
+With each resistance held fixed, the 18 µH cases produced a higher mean output voltage than the 26 µH cases in this simulation. At 10 Ω the two means were **13.33 V** and **11.91 V**. [Case values and method](docs/wavelab/Showcase-Figures.md)
+
+![Measured mean output voltage at 8, 10 and 12 ohms for 18 and 26 microhenries. The six values are available in the linked data table.](docs/wavelab/assets/case-study/buck-grid.webp)
+
+## Run the example
+
+Use Node.js 24 and Git. From the showcase checkout, run:
 
 ```sh
-git clone --branch showcase/wavelab https://github.com/TYF009/OpenPE.git
-cd OpenPE
 npm ci
 npm run libraries:download
 npm run dev
 ```
 
-Use `npm run build` for a production build. Native resources must pass the upstream preparation and digest checks. Refer to [OpenPE development](docs/DEVELOPMENT.md) for platform-specific prerequisites and [installation acceptance](docs/wavelab/Install.md) for the controlled Windows test. This independent enhancement is not an official OpenPE release.
+Copy both [Buck project files](docs/wavelab/demo) to a writable folder. Open the project, run **SPICE Simulation**, select the inductor trace, then choose **Waveforms → Measurements → Expand analysis**. [Platform prerequisites](docs/DEVELOPMENT.md) · [Measurement architecture](docs/wavelab/Showcase-Figures.md) · [Methods and performance](docs/wavelab/Engineering.md)
 
-## Start with the Buck converter
+**RC1 status.** Controlled installation acceptance passed on one Windows x64 host. The full suite, including upstream tests, recorded 2,569 passes, 14 skips and zero failures. The unsigned installer is withheld pending redistribution review. Clean-VM, macOS, Linux and independent engineering review remain outstanding. New measurements require a current-session accepted recording. [Installation record](docs/wavelab/Install.md) · [Design vision and development preview](docs/wavelab/Design-Vision.md)
 
-1. Build or run the source with Node.js 24 and Git using the commands below. The Windows installer is not publicly distributed at present.
-2. Copy both files from the [native Buck example](docs/wavelab/demo) into one writable folder. Open the project in OpenPE, select **SPICE Simulation** and choose **Run**.
-3. Select the inductor trace. In **Waveforms → Measurements**, set the interval to 1.6–2 ms, enable the desired analyses, choose **Measure**, then **Expand analysis**.
-4. Inspect the seven views below. Save study outputs to a new folder outside the project. Export JSON for numerical comparison or HTML for a readable record.
-
-| Workspace | What you can do | Interpretation |
-| --- | --- | --- |
-| Precision Scope | Inspect an interval, extrema, mean, RMS, ripple and timing | Measurements integrate native time segments |
-| Spectral Lab | Compare amplitude, PSD, harmonics and a spectrogram | Frequency resolution depends on interval length |
-| Power Intelligence | Orient voltage/current ports and integrate power and energy | Transient output/input ratio includes stored-energy exchange |
-| Control | Explore an unloaded first-order RC response | Restricted analytical reference |
-| Design Explorer | Sweep one or two parameters in isolated native cases | Bounded ideal switching profile |
-| Reliability Lab | Run seeded uniform tolerances and inspect outcomes | Statistics describe the sampled model |
-| Engineering Evidence | Export a remeasured JSON or HTML snapshot | Live measurement requires an accepted recording |
-
-![Installed Spectrum workspace](docs/wavelab/images/spectrum.webp)
-
-![Installed Power workspace](docs/wavelab/images/power.webp)
-
-![Installed Control workspace](docs/wavelab/images/control.webp)
-
-![Installed Explore workspace](docs/wavelab/images/explore.webp)
-
-![Installed Reliability workspace](docs/wavelab/images/reliability.webp)
-
-![Installed Evidence workspace](docs/wavelab/images/evidence.webp)
-
-[Installed screenshot gallery](docs/wavelab/Gallery.md) · [Buck case study](docs/wavelab/Buck.md) · [Architecture, mathematical methods and limitations](docs/wavelab/Engineering.md)
-
-## Architecture and validation
-
-OpenPE grants access to the native KiCad project and runs ngspice. The WaveLab host checks the accepted waveform digest, clips the original segments to the selected interval, integrates them and returns reduced display data with numerical results. The export operation repeats the measurement against the accepted recording. A service restart ends eligibility for new historical measurements until a fresh accepted run. Independent engineering review remains outstanding.
-
-## Verification
-
-The installed Windows application measured 30,464 native rows and completed both a six-case parameter grid and a six-case tolerance study. A separate cancellation test preserved completed work and recorded the unstarted cases. JSON and HTML identified the same raw waveform as an independent SHA-256 calculation. The full regression suite includes original upstream tests and recorded **2,569 passes, 14 skips and zero failures**. Windows acceptance used the current development host. Clean-VM, macOS and Linux acceptance remain outstanding.
-
-An earlier five-call kernel measurement on one Ryzen 7 6800H ranged from 20.15 to 45.88 ms for a 4,096-point Hann FFT and 63 STFT frames, including native-file reading and digest verification. [Performance methodology and validation](docs/wavelab/Engineering.md)
-
-## Development and collaboration
-
-WaveLab was developed with AI assistance for implementation, testing and documentation. The technical record distinguishes analytical checks, solver runs and desktop observations. OpenPE and its original authors retain their attribution. OpenPE source is distributed under Apache-2.0. Third-party solvers, libraries and models retain their individual licenses and notices. [License](LICENSE) · [OpenPE attribution](NOTICE) · [Development history](docs/wavelab/History.md)
-
-We welcome discussion with the OpenPE maintainers about the complete workbench or individual features that align with their roadmap.
+WaveLab extends the OpenPE desktop, native KiCad project support and ngspice integration. Development, testing and documentation used AI assistance. The fork welcomes collaboration with the upstream maintainers. OpenPE retains its original attribution; third-party materials retain their respective terms. [Upstream OpenPE](https://github.com/Open-Power-Electronics/OpenPE) · [License](LICENSE) · [Notice](NOTICE) · [Development history](docs/wavelab/History.md)
