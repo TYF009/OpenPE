@@ -545,11 +545,22 @@ app.whenReady().then(async () => {
     trusted(event);
     return nativeExport(options, () => trusted(event));
   });
-  const studyController=require('../plugins/spice-simulation/electron/study-controller.cjs').createStudyController({
-    grants:fileGrants,service,trusted,isDirty:()=>dirty,chooseFolder:()=>dialog.showOpenDialog(win,{
-      title:'Choose a directory for isolated study cases and reports',properties:['openDirectory','createDirectory']})
+  let studyController;
+  workbenchIpc.handle('openpe:waveform-study', (event, options) => {
+    studyController ??=
+      require('../plugins/spice-simulation/electron/study-controller.cjs').createStudyController({
+        grants: fileGrants,
+        service,
+        trusted,
+        isDirty: () => dirty,
+        chooseFolder: () =>
+          dialog.showOpenDialog(win, {
+            title: 'Choose a directory for isolated study cases and reports',
+            properties: ['openDirectory', 'createDirectory'],
+          }),
+      });
+    return studyController(event, options);
   });
-  workbenchIpc.handle('openpe:waveform-study',studyController);
   let evidenceExport;
   workbenchIpc.handle('openpe:export-evidence', async (event, options) => {
     trusted(event);
