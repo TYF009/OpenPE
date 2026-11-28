@@ -14,6 +14,7 @@ export default function SpectralPlot({
 }) {
   const [log, setLog] = useState(false),
     [quantity, setQuantity] = useState('Peak amplitude');
+  const [bin, setBin] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = canvas.current,
@@ -60,6 +61,21 @@ export default function SpectralPlot({
     .join(' ');
   return (
     <section className="simulation-spectrum" aria-label="Spectral results">
+      <label>
+        Inspect frequency bin
+        <input
+          type="number"
+          min={0}
+          max={last}
+          value={Math.min(bin, last)}
+          onChange={(e) =>
+            setBin(Math.max(0, Math.min(last, Math.trunc(Number(e.target.value) || 0))))
+          }
+        />
+      </label>
+      <output aria-live="polite">
+        {Math.min(bin, last) * s.dfHz} Hz · {data[Math.min(bin, last)]} {axisUnit}
+      </output>
       <strong>
         {quantity} · {axisUnit}
       </strong>

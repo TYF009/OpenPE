@@ -21,7 +21,7 @@ type Row = {
 type Report = {
   cases: number[][];
   runs: Row[];
-  spec: { mode: string };
+  spec: { mode: string; seed?: number };
   unstarted: number;
   percentiles: { p: number; value: number | null }[];
 };
@@ -198,6 +198,8 @@ export default function NativeStudy({
       if (alive.current) setBusy(false);
     }
   }
+  const [showConfig, setShowConfig] = useState(true);
+  const [showResults, setShowResults] = useState(true);
   const unit = traces.find((t) => t.vector === vector)?.unit ?? '',
     done = report?.runs.filter((r) => r.status === 'complete') ?? [];
   const groups = new Map<number, number[][]>();
@@ -211,7 +213,7 @@ export default function NativeStudy({
   const bins = Array(8).fill(0);
   for (const v of means) bins[Math.min(7, Math.floor((8 * (v - lo)) / (hi - lo || 1)))]++;
   return (
-    <div className="inst-layout">
+    <div className="inst-layout" data-config={showConfig} data-results={showResults}>
       <aside>
         <h3>Study configuration</h3>
 
@@ -344,10 +346,27 @@ export default function NativeStudy({
           ))}
       </aside>
       <main>
+        <div className="inst-inspectors">
+          <button aria-expanded={showConfig} onClick={() => setShowConfig(!showConfig)}>
+            Configuration
+          </button>
+          <button aria-expanded={showResults} onClick={() => setShowResults(!showResults)}>
+            Cases
+          </button>
+        </div>
         <h2>{mode === 'grid' ? 'Parameter study' : 'Tolerance distribution'}</h2>
         {!report && <p>Run the configured study to compare case measurements.</p>}{' '}
         {report && (
           <>
+            {report.spec.mode === 'uniform' && (
+              <p>
+                {done.length} / {report.cases.length} completed ·{' '}
+                {report.runs.filter((r) => r.status === 'failed').length} failed ·{' '}
+                {report.runs.filter((r) => r.status === 'cancelled').length} cancelled ·{' '}
+                {report.unstarted} unstarted. Uniform sampling · seed {report.spec.seed}.
+                Percentiles and distribution use completed cases only.
+              </p>
+            )}
             <Curves
               series={done.map((r) => r.overlay ?? [])}
               label="Waveform overlays · case order"
@@ -389,7 +408,26 @@ export default function NativeStudy({
                                 color: v === undefined ? 'inherit' : 'black',
                               }}
                             >
-                              {v === undefined ? '—' : fmt(v)}
+                              {v === undefined ? (
+                                '—'
+                              ) : (
+                                <button
+                                  aria-label={`Trace case at ${x}, ${y}, mean ${v} ${unit}`}
+                                  onClick={() => {
+                                    setShowResults(true);
+                                    const index = report.cases.findIndex(
+                                      (p) => p[0] === x && p[1] === y,
+                                    );
+                                    requestAnimationFrame(() =>
+                                      document
+                                        .getElementById('study-' + mode + '-' + index)
+                                        ?.focus(),
+                                    );
+                                  }}
+                                >
+                                  {fmt(v)}
+                                </button>
+                              )}
                             </td>
                           );
                         })}
@@ -442,7 +480,7 @@ export default function NativeStudy({
                       ))}
                     </tbody>
                   </table>
-                  <p>These sample percentiles describe the selected model.</p>
+
                   <p>
                     {report.percentiles
                       .map(
@@ -501,7 +539,7 @@ export default function NativeStudy({
               {report.cases.map((p, i) => {
                 const r = report.runs[i];
                 return (
-                  <tr key={i}>
+                  <tr key={i} tabIndex={-1} id={'study-' + mode + '-' + i}>
                     <th>{i + 1}</th>
                     <td>
                       {p

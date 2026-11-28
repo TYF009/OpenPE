@@ -9931,3 +9931,9 @@ body:has(.desktop-titlebar) .surface-dialog::backdrop {
 .inst-layout {grid-template-columns:auto minmax(150px,1fr) auto;container-type:inline-size;}
 .inst-layout > aside {width:clamp(125px,22cqw,240px);min-width:115px;max-width:32cqw;box-sizing:border-box;}
 .inst-layout > aside:first-child {resize:horizontal;}
+.inst-layout[data-config="false"] {grid-template-columns:minmax(150px,1fr) auto;}
+.inst-layout[data-results="false"] {grid-template-columns:auto minmax(150px,1fr);}
+.inst-layout[data-config="false"][data-results="false"] {grid-template-columns:minmax(150px,1fr);}
+.inst-layout[data-config="false"] > aside:first-child,.inst-layout[data-results="false"] > aside:last-child {display:none;}
+.instrument :focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+.inst-layout td[style] button {color:inherit;background:transparent;}

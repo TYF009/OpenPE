@@ -56,6 +56,7 @@ export default function NativeMeasurements({
   const [full, setFull] = useState(true);
   const [bounds, setBounds] = useState([String(start), String(end)]);
   const [results, setResults] = useState<Evidence[]>([]);
+  const [exportRecords, setExportRecords] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
@@ -411,6 +412,11 @@ export default function NativeMeasurements({
                       requests: results.map((r) => r.provenance.analysis),
                       format,
                     });
+                    if (saved)
+                      setExportRecords((records) => [
+                        ...records,
+                        saved.name + ' · ' + results[0].rawSha256,
+                      ]);
                     setMessage(saved ? 'Exported ' + saved.name : 'Export cancelled.');
                   } catch (e) {
                     setMessage(e instanceof Error ? e.message : 'Evidence export failed.');
@@ -459,7 +465,13 @@ export default function NativeMeasurements({
       {' '}
       {results[0]?.power && (
         <section aria-label="Power balance">
-          <strong>Power balance</strong>
+          <strong>
+            Power balance · {results[0].startS}–{results[0].endS} s
+          </strong>
+          <p>
+            The interval port ratio can exceed 100% during a transient. Steady-state efficiency is
+            unavailable.
+          </p>
           <table>
             <tbody>
               {Object.entries({
@@ -479,17 +491,18 @@ export default function NativeMeasurements({
               }).map(([name, v]) => (
                 <tr key={name}>
                   <th>{name}</th>
-                  <td>{v == null ? 'Unavailable' : Number(v.toPrecision(7))}</td>
+                  <td>{v == null ? 'Unavailable' : String(v)}</td>
                 </tr>
               ))}
               {results[0].power.losses?.map((p) => (
                 <tr key={p.vector}>
                   <th>{p.vector} loss (W)</th>
-                  <td>{Number(p.powerW.toPrecision(7))}</td>
+                  <td>{p.powerW}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <p>Stored-energy change and residual after storage require a separate energy audit.</p>
           <p>
             {results[0].power.efficiencyQualification} Net flow includes stored energy and unmodeled
             paths. Loss breakdown requires the exact saved dissipation interval.
@@ -554,6 +567,8 @@ export default function NativeMeasurements({
       ))}
     </>
   );
+  const [showConfig, setShowConfig] = useState(true);
+  const [showResults, setShowResults] = useState(true);
   const modules = ['Scope', 'Spectrum', 'Power', 'Control', 'Explore', 'Reliability', 'Evidence'];
   const scope = (
     <ScopeDisplay
@@ -574,7 +589,11 @@ export default function NativeMeasurements({
         ))}
       </nav>
       {['Scope', 'Spectrum', 'Power', 'Evidence'].includes(view) && (
-        <div className="inst-layout">
+        <div
+          className="inst-layout"
+          data-config={view !== 'Spectrum' || showConfig}
+          data-results={view !== 'Spectrum' || showResults}
+        >
           <aside>
             <h3>Configuration</h3>
             <label>
@@ -611,6 +630,16 @@ export default function NativeMeasurements({
                     ? 'Port power balance'
                     : 'Measurement record'}
             </h2>
+            {view === 'Spectrum' && (
+              <div className="inst-inspectors">
+                <button aria-expanded={showConfig} onClick={() => setShowConfig(!showConfig)}>
+                  Configuration
+                </button>
+                <button aria-expanded={showResults} onClick={() => setShowResults(!showResults)}>
+                  Measurements
+                </button>
+              </div>
+            )}
             {view === 'Scope' ? (
               scope
             ) : view === 'Spectrum' ? (
@@ -623,6 +652,34 @@ export default function NativeMeasurements({
               </>
             ) : view === 'Power' ? (
               <>
+                {powerTable}
+                <details>
+                  <summary>Archived Buck energy audit · 1.6–2 ms</summary>
+                  <p>
+                    Independent reconciliation of the saved 22 µH, 100 µF and 47 µF model. The
+                    output capacitor released energy during this interval.
+                  </p>
+                  <dl>
+                    <dt>Input mean (W)</dt>
+                    <dd>15.613486296245298</dd>
+                    <dt>Output mean (W)</dt>
+                    <dd>15.735433982296806</dd>
+                    <dt>Interval output/input</dt>
+                    <dd>1.0078104072170502</dd>
+                    <dt>Steady-state efficiency</dt>
+                    <dd>Unavailable (null)</dd>
+                    <dt>@d4[id] loss (W)</dt>
+                    <dd>0.2422221189867279</dd>
+                    <dt>i(vsensesw) loss (W)</dt>
+                    <dd>0.022570309901969596</dd>
+                    <dt>Stored-energy change (W)</dt>
+                    <dd>-0.385813790213605</dd>
+                    <dt>Signed unaccounted residual (W)</dt>
+                    <dd>-0.0009263247266001473</dd>
+                    <dt>Archived waveform SHA-256</dt>
+                    <dd>f7765cf6f2b126c57bf5f4d4c38ae36434bb0962ad4ecdfc67727ebf191bd18c</dd>
+                  </dl>
+                </details>
                 {results[0]?.power && (
                   <figure>
                     <figcaption>Mean port power · W</figcaption>
@@ -664,18 +721,38 @@ export default function NativeMeasurements({
                     ))}
                   </figure>
                 )}
-                {powerTable}
                 {!results[0]?.power && (
                   <p>Select oriented voltage and current ports, then measure.</p>
                 )}
               </>
             ) : (
               <>
+                {exportRecords.length > 0 && (
+                  <details>
+                    <summary>Session export records</summary>
+                    <ul>
+                      {exportRecords.map((record, i) => (
+                        <li key={i}>{record}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                <h3>Current native measurement</h3>
+                <p>
+                  Exported files are archived snapshots. Measurement eligibility belongs to the
+                  current native run.
+                </p>
                 {exports}
                 {results.map((r) => (
                   <dl key={r.vector}>
                     <dt>Signal</dt>
                     <dd>{r.vector}</dd>
+                    <dt>Solver</dt>
+                    <dd>{r.solverVersion}</dd>
+                    <dt>Interval (s)</dt>
+                    <dd>
+                      {r.startS}–{r.endS}
+                    </dd>
                     <dt>Method</dt>
                     <dd>{r.method}</dd>
                     <dt>Raw SHA-256</dt>

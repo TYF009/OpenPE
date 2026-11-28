@@ -137,6 +137,22 @@ export default function ScopeDisplay({
             <circle cx={xx(time[selected])} cy={yy(ys[selected])} r="3" fill="currentColor" />
           )}
         </svg>
+        <label>
+          Inspect {overview ? 'overview' : 'detail'} sample · {trace.vector}
+          <input
+            type="range"
+            min={0}
+            max={indices.length - 1}
+            value={selected === null ? 0 : indices.indexOf(selected)}
+            aria-valuetext={
+              si(time[selected ?? indices[0]], 's') +
+              ' · ' +
+              si(ys[selected ?? indices[0]], trace.unit)
+            }
+            onFocus={() => setHover(time[selected ?? indices[0]])}
+            onChange={(e) => setHover(time[indices[Number(e.target.value)]])}
+          />
+        </label>
         <small>
           {selected !== null
             ? si(time[selected], 's') + ' · ' + si(ys[selected], trace.unit)

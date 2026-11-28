@@ -161,7 +161,17 @@ export function studyHtml(report) {
             )
             .join('') +
           '</table><p>Bin lower and upper bounds, then sample count. Last bin includes maximum.</p>') +
-    '<p>Completed-case mean percentiles: ' +
+    '<p>' +
+    ok.length +
+    ' / ' +
+    report.cases.length +
+    ' completed · ' +
+    report.runs.filter((r) => r.status === 'failed').length +
+    ' failed · ' +
+    report.runs.filter((r) => r.status === 'cancelled').length +
+    ' cancelled · ' +
+    report.unstarted +
+    ' unstarted.</p><p>Completed-case mean percentiles: ' +
     report.percentiles
       .map(
         ({ p, value }) =>

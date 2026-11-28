@@ -202,8 +202,8 @@ app.whenReady().then(async () => {
   win = new BrowserWindow({
     width: 1480,
     height: 960,
-    minWidth: 1100,
-    minHeight: 740,
+    minWidth: 960,
+    minHeight: 700,
     title: 'OpenPE · Electrical Engineering Studio',
     icon: path.join(__dirname, '../out/brand/openpe-window.ico'),
     ...desktopWindowChrome(),
