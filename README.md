@@ -1,146 +1,72 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="public/brand/openpe-lockup-dark.png">
-    <img src="public/brand/openpe-lockup.png" alt="OpenPE" width="420">
-  </picture>
-</p>
+# WaveLab for OpenPE
 
-<p align="center">
-  <strong>AI-native workbench for the power electronics engineer.</strong>
-</p>
+**Engineering Analysis Workbench for Power Electronics**
 
-<p align="center">
-  <a href="https://github.com/Open-Power-Electronics/OpenPE/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Open-Power-Electronics/OpenPE/ci.yml?branch=main&style=flat-square&label=CI" alt="CI status"></a>
-  <a href="https://github.com/Open-Power-Electronics/OpenPE/releases"><img src="https://img.shields.io/github/v/release/Open-Power-Electronics/OpenPE?include_prereleases&style=flat-square&label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache-2.0 license"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20arm64-lightgrey?style=flat-square" alt="Windows x64 and macOS arm64 installers">
-</p>
+![WaveLab project banner with an illustrative switching waveform](docs/wavelab/images/banner.png)
 
-<p align="center">
-  <a href="https://open-power-electronics.github.io/">Website</a> ·
-  <a href="https://github.com/Open-Power-Electronics/OpenPE/releases">Download</a> ·
-  <a href="docs/README.md">Documentation</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
-</p>
+WaveLab extends OpenPE’s native SPICE Waveforms panel into a seven-workspace analysis instrument. Run a Buck converter once, follow a switching interval from the time domain into its spectrum and power balance, then export the measurements with the identity of the solver recording that produced them.
 
-<p align="center">
-  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
-</p>
+![Installed Precision Scope showing the Buck transient and zoomed interval](docs/wavelab/images/scope.webp)
 
-OpenPE · Electrical Engineering Studio is an open-source desktop app for power-electronics design. The Agent conversation sits on the left. Schematic, PCB layout, Model and native KiCad source sit on the right, in one local project.
+This independent fork builds on OpenPE’s desktop shell, native KiCad projects, simulation compiler and bundled ngspice. WaveLab adds interval measurements, spectral and port-power analysis, parameter studies and evidence export. The upstream team maintains OpenPE independently. [Upstream project](https://github.com/Open-Power-Electronics/OpenPE)
 
-![OpenPE with the EMC Flyback layout open and transformer T1 selected](assets/readme/workspace.webp)
+## Run from source
 
-OpenPE works on native KiCad 10 files and bundles OpenCASCADE, ngspice, Gmsh and Elmer. Manual editing and supported simulation work without an Agent. Coverage is bounded: OpenPE does not claim general KiCad import, complete ERC/DRC parity, autorouting or production qualification. See [Coverage and limits](docs/README.md#coverage-and-limits).
-
-## Highlights
-
-<table>
-  <tr>
-    <td width="33%" valign="top">
-      <img src="assets/readme/schematic-simulation.jpg" alt="OpenPE schematic of an optocoupler and TL431 feedback loop beside a VOUT transient waveform">
-      <p><b>Schematic and simulation.</b> Edit the circuit, draw custom symbols and run a supported ngspice transient.</p>
-    </td>
-    <td width="33%" valign="top">
-      <img src="assets/readme/pcb-layout.jpg" alt="OpenPE PCB layout comparison of copper around D3, D7, C18 and C19">
-      <p><b>PCB layout.</b> Place and route the board manually, draw custom footprints and inspect it in 3D.</p>
-    </td>
-    <td width="33%" valign="top">
-      <img src="assets/readme/model-cad.jpg" alt="OpenPE Model view of an enclosure with its lid raised over a populated board">
-      <p><b>Model CAD.</b> Create bounded CAD solids around the board and export enclosure STEP.</p>
-    </td>
-  </tr>
-</table>
-
-## Features
-
-- **Native KiCad projects.** Edit `.kicad_sch` and `.kicad_pcb` directly, work in Source, and save a portable project with its supporting assets.
-- **Bounded checks.** Run read-only ERC and DRC within the documented [design rules](docs/DESIGN-RULES.md).
-- **One project, three views.** Schematic, Layout and Model share one native project and one undo history.
-- **Local Agents.** Discuss the open project and request edits from an Agent you already run.
-- **Built-in analysis.** Simulation, board temperature, parasitics and EMC review run as plugins on the same project.
-- **Local by default.** Manage independent projects and conversations, recover design drafts and compare local Git history.
-
-## Agents
-
-OpenPE connects to Agent runtimes you install separately. Access depends on the Agent:
-
-| Agent | Access |
-| --- | --- |
-| Codex | Scoped tools on the open schematic, PCB layout, Model CAD and supported simulation |
-| Claude Code | Scoped tools on the open schematic, PCB layout, Model CAD and supported simulation |
-| Cursor | Scoped tools on the open schematic, PCB layout, Model CAD and supported simulation |
-| DeepSeek Harness | Project context and proposals |
-| Pi | Project context and proposals |
-
-[Raw KiCad mode](DESIGN.md#settings-and-appearance) pauses the workbench and sends selected native files from a chat-only view. Projects stay on disk as native KiCad files. The provider you choose receives the prompts and context you send. See [Agent tools](docs/API.md#agent-tools).
-
-## Built-in plugins
-
-| Plugin | What it does | Limits |
-| --- | --- | --- |
-| [SPICE Simulation](docs/SIMULATION.md) | Runs supported transients and shows waveforms | Bundled ngspice 47; not production validation |
-| [Layout Thermal](docs/THERMAL.md) | Estimates steady PCB temperature with Gmsh and Elmer | Board temperature, not junction temperature; no airflow model |
-| [Layout Parasitics](docs/LAYOUT.md) | Measures two-terminal DC resistance and partial inductance | Same-net pads or vias; no return path |
-| [EMC Analysis](docs/EMC.md) | Reviews PCB geometry for EMC risks and records reports | A design review, not an emission or compliance verdict |
-| PE Layout Skill | Gives Agents power-electronics PCB design guidance | Guidance only; not an autorouter |
-
-You can also install a local JavaScript plugin with declared inputs and optional project read access. See the [plugin SDK](docs/PLUGINS.md#plugin-packages-and-sdk).
-
-## Install
-
-| Platform | Installer | Status |
-| --- | --- | --- |
-| Windows x64 | `OpenPE-Setup-0.1.0.exe` | v0.1.0 Beta, unsigned |
-| macOS arm64 | `OpenPE-0.1.0-arm64.dmg` | v0.1.0 Beta, unsigned and not notarized |
-| Linux x64 | None yet | Run from source and build solvers locally |
-
-Download installers from [Releases](https://github.com/Open-Power-Electronics/OpenPE/releases). The [installation guide](docs/DEVELOPMENT.md#install-the-app) covers first launch and host requirements. Linux users follow the [Linux solver build steps](docs/DEVELOPMENT.md#maintainer-solver-builds).
-
-### Run from source
-
-Requires Node.js 24 and Git.
+Clone the fork and select the showcase branch for this guide and demonstration project. The feat/wavelab branch contains the equivalent complete implementation without the presentation overlay.
 
 ```sh
-git clone https://github.com/Open-Power-Electronics/OpenPE.git
+git clone --branch showcase/wavelab https://github.com/TYF009/OpenPE.git
 cd OpenPE
 npm ci
 npm run libraries:download
 npm run dev
 ```
 
-The [development guide](docs/DEVELOPMENT.md#run-from-source) also covers browser mode, offline solver preparation, checks and packaging.
+Use `npm run build` for a production build. Native resources must pass the upstream preparation and digest checks. Refer to [OpenPE development](docs/DEVELOPMENT.md) for platform-specific prerequisites and [installation acceptance](docs/wavelab/Install.md) for the controlled Windows test. This independent enhancement is not an official OpenPE release.
 
-## Documentation
+## Start with the Buck converter
 
-| I want to | Read |
-| --- | --- |
-| Install or run OpenPE | [Setup and development](docs/DEVELOPMENT.md) |
-| Know what is supported | [Coverage and limits](docs/README.md#coverage-and-limits) |
-| Start from an example | [Examples](docs/EXAMPLES.md) |
-| Edit PCB and Model geometry | [Layout and Model](docs/LAYOUT.md) |
-| Run simulation or thermal analysis | [SPICE Simulation](docs/SIMULATION.md), [Layout Thermal](docs/THERMAL.md) |
-| Review EMC | [EMC Analysis](docs/EMC.md) |
-| Write a plugin | [Plugins](docs/PLUGINS.md) |
-| Understand the system | [Architecture](docs/ARCHITECTURE.md) |
-| Browse everything | [Documentation index](docs/README.md) |
+1. Build or run the source with Node.js 24 and Git using the commands below. The Windows installer is not publicly distributed at present.
+2. Copy both files from the [native Buck example](docs/wavelab/demo) into one writable folder. Open the project in OpenPE, select **SPICE Simulation** and choose **Run**.
+3. Select the inductor trace. In **Waveforms → Measurements**, set the interval to 1.6–2 ms, enable the desired analyses, choose **Measure**, then **Expand analysis**.
+4. Inspect the seven views below. Save study outputs to a new folder outside the project. Export JSON for numerical comparison or HTML for a readable record.
 
-## Contributing
+| Workspace | What you can do | Interpretation |
+| --- | --- | --- |
+| Precision Scope | Inspect an interval, extrema, mean, RMS, ripple and timing | Measurements integrate native time segments |
+| Spectral Lab | Compare amplitude, PSD, harmonics and a spectrogram | Frequency resolution depends on interval length |
+| Power Intelligence | Orient voltage/current ports and integrate power and energy | Transient output/input ratio includes stored-energy exchange |
+| Control | Explore an unloaded first-order RC response | Restricted analytical reference |
+| Design Explorer | Sweep one or two parameters in isolated native cases | Bounded ideal switching profile |
+| Reliability Lab | Run seeded uniform tolerances and inspect outcomes | Statistics describe the sampled model |
+| Engineering Evidence | Export a remeasured JSON or HTML snapshot | Live measurement requires an accepted recording |
 
-Bug reports are welcome through [GitHub issues](https://github.com/Open-Power-Electronics/OpenPE/issues). Code changes currently come from the OpenPE core team. See [Contributing](CONTRIBUTING.md).
+![Installed Spectrum workspace](docs/wavelab/images/spectrum.webp)
 
-## Team
+![Installed Power workspace](docs/wavelab/images/power.webp)
 
-OpenPE is developed by contributors from leading universities around the world.
+![Installed Control workspace](docs/wavelab/images/control.webp)
 
-**Authors:** Xiao Yang · Yukang Zhu · Wenhao Deng · Tian Xia · Chengmin Li · Dongsheng Yang · Tailin Wu
+![Installed Explore workspace](docs/wavelab/images/explore.webp)
 
-**Universities:** University of California, Berkeley · University of California, Los Angeles · Massachusetts Institute of Technology · University of Glasgow · Eindhoven University of Technology · Westlake University
+![Installed Reliability workspace](docs/wavelab/images/reliability.webp)
 
-## Acknowledgements
+![Installed Evidence workspace](docs/wavelab/images/evidence.webp)
 
-OpenPE builds on KiCad file formats, ngspice, Open CASCADE, Gmsh and Elmer. Their notices are in [`public/licenses/`](public/licenses/).
+[Installed screenshot gallery](docs/wavelab/Gallery.md) · [Buck case study](docs/wavelab/Buck.md) · [Architecture, mathematical methods and limitations](docs/wavelab/Engineering.md)
 
-## License
+## Architecture and validation
 
-[Apache-2.0](LICENSE). Third-party assets retain their licenses and attribution.
+OpenPE grants access to the native KiCad project and runs ngspice. The WaveLab host checks the accepted waveform digest, clips the original segments to the selected interval, integrates them and returns reduced display data with numerical results. The export operation repeats the measurement against the accepted recording. A service restart ends eligibility for new historical measurements until a fresh accepted run. Independent engineering review remains outstanding.
+
+## Verification
+
+The installed Windows application measured 30,464 native rows and completed both a six-case parameter grid and a six-case tolerance study. A separate cancellation test preserved completed work and recorded the unstarted cases. JSON and HTML identified the same raw waveform as an independent SHA-256 calculation. The full regression suite includes original upstream tests and recorded **2,569 passes, 14 skips and zero failures**. Windows acceptance used the current development host. Clean-VM, macOS and Linux acceptance remain outstanding.
+
+An earlier five-call kernel measurement on one Ryzen 7 6800H ranged from 20.15 to 45.88 ms for a 4,096-point Hann FFT and 63 STFT frames, including native-file reading and digest verification. [Performance methodology and validation](docs/wavelab/Engineering.md)
+
+## Development and collaboration
+
+WaveLab was developed with AI assistance for implementation, testing and documentation. The technical record distinguishes analytical checks, solver runs and desktop observations. OpenPE and its original authors retain their attribution. OpenPE source is distributed under Apache-2.0. Third-party solvers, libraries and models retain their individual licenses and notices. [License](LICENSE) · [OpenPE attribution](NOTICE) · [Development history](docs/wavelab/History.md)
+
+We welcome discussion with the OpenPE maintainers about the complete workbench or individual features that align with their roadmap.

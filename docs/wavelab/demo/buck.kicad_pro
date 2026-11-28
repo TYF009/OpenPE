@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "filename": "buck.kicad_pro",
+    "version": 1
+  },
+  "text_variables": {
+    "OPENPE_PROJECT_NAME": "Switching-stage test fixture"
+  }
+}
