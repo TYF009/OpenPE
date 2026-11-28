@@ -91,6 +91,11 @@ declare global {
         name: string;
         format: ProjectExportFormat;
       }): Promise<{ name: string; format: ProjectExportFormat } | null>;
+      waveformStudy(options: {
+        fileId: string;
+        action: 'parameters' | 'run' | 'cancel' | 'status';
+        spec?: object;
+      }): Promise<any>;
       exportEvidence(options: {
         context: object;
         requests: object[];

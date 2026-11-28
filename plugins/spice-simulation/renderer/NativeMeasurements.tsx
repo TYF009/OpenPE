@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { NativeIntervalMeasurement } from '../domain/measurement';
 import Dialog from '../../../components/Dialog';
 import CopyButton from '../../../components/CopyButton';
+import NativeStudy from './NativeStudy';
 import StudyInspector from './StudyInspector';
 import ControlReference from './ControlReference';
 import SpectralPlot from './SpectralPlot';
@@ -157,6 +158,7 @@ export default function NativeMeasurements({
       </button>
       {expanded && (
         <>
+          {context && <NativeStudy fileId={context.fileId} traces={traces ?? []} />}
           <StudyInspector />
           <ControlReference />
         </>

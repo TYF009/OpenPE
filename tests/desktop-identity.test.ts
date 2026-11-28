@@ -117,6 +117,7 @@ test('desktop preload forwards every operation to a registered main channel and 
     ['historyCreate', 'history-create', [options]],
     ['exportProject', 'export', [options]],
     ['exportImage', 'export-image', [options]],
+    ['waveformStudy','waveform-study',[options]],
     ['exportEvidence', 'export-evidence', [options]],
     ['exportEnclosure', 'export-enclosure', [options]],
   ];

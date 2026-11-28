@@ -561,3 +561,9 @@ export function buildSpiceDeck(d: Circuit, input: unknown): SpiceDeck {
         ],
   };
 }
+
+/** Editable one- or two-axis parameters supported by the ideal switching profile. */
+export function studyParameters(circuit:Circuit){
+ if(exampleSimulationProfile(circuit)||isEmcFlyback(circuit))return [];
+ return simulationParts(circuit).filter(p=>['Device:R','Device:C','Device:L'].includes(p.libId)).map(({ref,libId,value})=>({ref,libId,value}));
+}

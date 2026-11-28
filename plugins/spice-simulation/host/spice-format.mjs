@@ -20204,6 +20204,10 @@ function buildSpiceDeck(d, input) {
     ]
   };
 }
+function studyParameters(circuit) {
+  if (exampleSimulationProfile(circuit) || isEmcFlyback(circuit)) return [];
+  return simulationParts(circuit).filter((p) => ["Device:R", "Device:C", "Device:L"].includes(p.libId)).map(({ ref, libId, value: value2 }) => ({ ref, libId, value: value2 }));
+}
 export {
   SPICE_PORT,
   SPICE_SWITCH,
@@ -20213,5 +20217,6 @@ export {
   simulationSpiceNets,
   simulationSupportError,
   spiceNets,
+  studyParameters,
   validatedSimulationResult
 };

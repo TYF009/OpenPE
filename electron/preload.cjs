@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('openpe', {
   historyRead: (options) => ipcRenderer.invoke('openpe:history-read', options),
   historyCreate: (options) => ipcRenderer.invoke('openpe:history-create', options),
   exportProject: (options) => ipcRenderer.invoke('openpe:export', options),
+  waveformStudy: options=>ipcRenderer.invoke('openpe:waveform-study',options),
   exportEvidence: (options) => ipcRenderer.invoke('openpe:export-evidence', options),
   exportImage: (options) => ipcRenderer.invoke('openpe:export-image', options),
   exportEnclosure: (options) => ipcRenderer.invoke('openpe:export-enclosure', options),
