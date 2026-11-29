@@ -19,3 +19,9 @@ These user-supplied art-direction boards explore graphite surfaces, signal color
 ![Concept illustration of a proposed instrument shell with hypothetical readouts](assets/concepts/instrument.webp)
 
 [Verified engineering results](Buck.md) · [Current source history](History.md)
+
+## Future workstation vision
+
+![Illustrative future workstation with hypothetical screens and laboratory equipment](assets/concepts/workstation.webp)
+
+This AI-generated scene explores a physical work environment. Equipment in the scene is illustrative. Current software capabilities are documented in the [installed gallery](Gallery.md).

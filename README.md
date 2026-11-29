@@ -1,6 +1,8 @@
 # WaveLab for OpenPE
 
-An independent waveform analysis workbench for power electronics. Follow a native Buck converter simulation from switching current to spectral content, port power and a reproducible measurement record.
+![WaveLab brand artwork with illustrative signal traces](docs/wavelab/assets/hero/wavelab-brand.webp)
+
+WaveLab extends the [OpenPE](https://github.com/Open-Power-Electronics/OpenPE) desktop with an independent waveform analysis workbench for power electronics. Follow a native Buck converter simulation from switching current to spectral content, port power and a reproducible measurement record.
 
 ![Installed RC1 Scope plot showing Buck inductor current over 1.600–2.000 ms, framed with an editorial caption](docs/wavelab/assets/hero/buck-scope.webp)
 

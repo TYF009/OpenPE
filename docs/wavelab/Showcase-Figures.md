@@ -15,3 +15,13 @@
 | 12 Ω | 14.134667 V | 12.742919 V |
 
 [Native Buck project](demo) · [Interval and power case study](Buck.md) · [Installed application captures](Gallery.md)
+
+## Analysis workflow
+
+![Engineering workflow from native simulation to case comparison](assets/architecture/workflow.svg)
+
+## Export provenance
+
+![Project, recording and measurement fields used to reproduce an export](assets/architecture/evidence.svg)
+
+Independent integration agreed with the native voltage mean and RMS within 5 × 10⁻¹⁴ V. [Numerical validation methods](Engineering.md)
