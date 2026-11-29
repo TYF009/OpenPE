@@ -6,9 +6,11 @@ WaveLab extends the [OpenPE](https://github.com/Open-Power-Electronics/OpenPE) d
 
 ![Installed RC1 Scope plot showing Buck inductor current over 1.600–2.000 ms, framed with an editorial caption](docs/wavelab/assets/hero/buck-scope.webp)
 
-## Read one switching interval
+## Analyze a selected waveform interval
 
 In the verified Windows run, the **1.6–2.0 ms** interval of inductor current had a mean of **1.224 A** and an RMS of **1.456 A**. The 0.4 ms window gives **2.5 kHz** spectral bin spacing. Scope integrates the native recording; the reduced trace serves the display. [Buck case study](docs/wavelab/Buck.md) · [Installed application gallery](docs/wavelab/Gallery.md)
+
+![Seven supported analysis workspaces and their engineering tasks](docs/wavelab/assets/architecture/workspaces.svg)
 
 | Engineering question | Where to look |
 | --- | --- |
@@ -18,6 +20,8 @@ In the verified Windows run, the **1.6–2.0 ms** interval of inductor current h
 
 The **Control** workspace provides an unloaded first-order RC reference. **Evidence** exports the accepted measurement and raw-file digest as JSON or HTML.
 
+![Full installed RC1 application showing Design Explorer and the Buck parameter grid](docs/wavelab/assets/screenshots/full-explore.webp)
+
 ## Compare six Buck designs
 
 With each resistance held fixed, the 18 µH cases produced a higher mean output voltage than the 26 µH cases in this simulation. At 10 Ω the two means were **13.33 V** and **11.91 V**. [Case values and method](docs/wavelab/Showcase-Figures.md)
@@ -26,9 +30,12 @@ With each resistance held fixed, the 18 µH cases produced a higher mean output 
 
 ## Run the example
 
-Use Node.js 24 and Git. From the showcase checkout, run:
+Use Node.js 24 and Git. Clone the fork and check out the showcase branch:
 
 ```sh
+git clone https://github.com/TYF009/OpenPE.git
+cd OpenPE
+git switch showcase/wavelab
 npm ci
 npm run libraries:download
 npm run dev
